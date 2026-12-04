@@ -7,7 +7,6 @@
     var HOST_KEY = 'dlna_wmp_host';
     var UUID_KEY = 'dlna_wmp_uuid';
     var CTRL_KEY = 'dlna_control_url';
-    var MODE_KEY = 'dlna_playback_mode';
 
     var DEFAULT_HOST = 'http://192.168.1.2:2869';
     var DEFAULT_UUID = '5833bde6-2770-4ccf-a03f-6536aef1f124';
@@ -39,10 +38,6 @@
 
     function deviceDescUrl() {
         return wmpHost() + '/upnphost/udhisapi.dll?content=uuid:' + wmpUuid();
-    }
-
-    function playbackMode() {
-        return (Lampa.Storage.get(MODE_KEY, 'auto') + '').trim() || 'auto';
     }
 
     function hostOnly(url) {
@@ -186,10 +181,6 @@
             var origMime = '';
             var origRes = '';
             var duration = '';
-            var hd720Url = '';
-            var hd720BlUrl = '';
-            var sd480Url = '';
-            var tsUrl = '';
 
             for (j = 0; j < resNodes.length; j++) {
                 var r = resNodes[j];
@@ -202,36 +193,17 @@
                 var mime = proto.split(':')[2] || '';
                 var isTranscode = proto.indexOf('DLNA.ORG_CI=1') !== -1 || url.indexOf('formatID=') !== -1;
 
-                if (!origUrl && !isTranscode) {
+                if (!isTranscode) {
                     origUrl = url;
                     origMime = mime;
                     origRes = resolution;
                     duration = dur;
-                } else if (url.indexOf('formatID=68') !== -1) {
-                    hd720Url = url;
-                    if (!duration && dur) duration = dur;
-                } else if (url.indexOf('formatID=66') !== -1) {
-                    hd720BlUrl = url;
-                    if (!duration && dur) duration = dur;
-                } else if (url.indexOf('formatID=62') !== -1) {
-                    sd480Url = url;
-                    if (!duration && dur) duration = dur;
-                } else if (mime.indexOf('video/mp4') !== -1 && !hd720Url && resolution.indexOf('1280x') === 0) {
-                    hd720Url = url;
-                } else if (mime.indexOf('video/mp4') !== -1 && !sd480Url) {
-                    sd480Url = url;
-                } else if ((url.indexOf('formatID=108') !== -1 || url.indexOf('formatID=114') !== -1) && !tsUrl) {
-                    tsUrl = url;
+                    break;
                 }
             }
 
-            if (!origUrl) origUrl = hd720Url || hd720BlUrl || sd480Url || tsUrl;
             if (!origUrl) continue;
             if (cls && cls.indexOf('videoItem') === -1 && origMime.indexOf('video/') !== 0) continue;
-
-            var isNativeHtml5 = origMime.toLowerCase().indexOf('video/mp4') !== -1 ||
-                origMime.toLowerCase().indexOf('video/webm') !== -1 ||
-                /\.(mp4|m4v|webm)(?:\?|$)/i.test(origUrl);
 
             items.push({
                 id: it.getAttribute('id') || origUrl,
@@ -239,11 +211,7 @@
                 duration: duration,
                 resolution: origRes,
                 mime: origMime,
-                isNativeHtml5: isNativeHtml5,
                 origUrl: origUrl,
-                hdUrl: hd720Url || hd720BlUrl || '',
-                sdUrl: sd480Url || '',
-                tsUrl: tsUrl || '',
                 art: normalizeMediaHost(tagText(it, 'albumArtURI', 'upnp'))
             });
         }
@@ -331,39 +299,20 @@
 
     function formatBadge(item) {
         var parts = [];
-        if (item.isNativeHtml5) parts.push('MP4');
-        else if (item.mime) parts.push(item.mime.replace('video/', '').replace('x-', '').toUpperCase());
-        if (item.hdUrl) parts.push('720p AAC');
+        if (item.mime) {
+            parts.push(item.mime.replace('video/', '').replace('x-matroska', 'MKV').replace('x-', '').toUpperCase());
+        }
         if (item.resolution && item.resolution !== 'None') parts.push(item.resolution);
         if (item.duration) parts.push(item.duration.replace(/\.\d+$/, ''));
         return parts.join(' • ');
     }
 
     function buildPlayPayload(item) {
-        var mode = playbackMode();
-        var quality = {};
-
-        if (item.hdUrl) quality['720p MP4 (WMP)'] = item.hdUrl;
-        quality['Оригінал (10243)'] = item.origUrl;
-        if (item.sdUrl) quality['480p MP4 (WMP)'] = item.sdUrl;
-        if (item.tsUrl) quality['720p TS (WMP)'] = item.tsUrl;
-
-        var chosen = item.origUrl;
-        if (mode === 'hd_mp4') {
-            chosen = item.hdUrl || item.sdUrl || item.origUrl;
-        } else if (mode === 'orig') {
-            chosen = item.origUrl;
-        } else if (mode === 'sd_mp4') {
-            chosen = item.sdUrl || item.hdUrl || item.origUrl;
-        } else {
-            chosen = item.isNativeHtml5 ? item.origUrl : (item.hdUrl || item.sdUrl || item.origUrl);
-        }
-
         var hash = Lampa.Utils.hash('dlna_' + (item.id || item.origUrl));
         return {
             title: item.title,
-            url: chosen,
-            quality: quality,
+            url: item.origUrl,
+            quality: {'Оригінал': item.origUrl},
             subtitles: [],
             timeline: Lampa.Timeline.view(hash),
             poster: item.art || ''
@@ -709,19 +658,11 @@
     }
 
     function initSettings() {
-        Lampa.Params.select(MODE_KEY, {
-            'auto': 'Авто (MP4 прямо / MKV -> 720p WMP)',
-            'hd_mp4': 'WMP 720p MP4 AAC (formatID=68)',
-            'orig': 'Оригінал (10243)',
-            'sd_mp4': 'WMP 480p MP4 AAC (formatID=62)'
-        }, 'auto');
-
         Lampa.Template.add(
             'settings_dlna_http',
             '<div>' +
             '<div class="settings-param selector" data-name="dlna_host_edit" data-static="true"><div class="settings-param__name">Адреса WMP DLNA</div><div class="settings-param__value dlna-host-val"></div><div class="settings-param__descr">IP і порт UPnP на ПК (стандартно http://192.168.1.2:2869)</div></div>' +
             '<div class="settings-param selector" data-name="dlna_uuid_edit" data-static="true"><div class="settings-param__name">WMP UUID</div><div class="settings-param__value dlna-uuid-val"></div><div class="settings-param__descr">Унікальний ID WMP Media Sharing на ПК</div></div>' +
-            '<div class="settings-param selector" data-name="' + MODE_KEY + '" data-type="select"><div class="settings-param__name">Режим відтворення</div><div class="settings-param__value"></div></div>' +
             '<div class="settings-param selector" data-name="dlna_test_conn" data-static="true"><div class="settings-param__name">Перевірити WMP DLNA</div><div class="settings-param__descr">Перевіряє GM_xmlhttpRequest і прямий доступ до 2869</div></div>' +
             '</div>'
         );
