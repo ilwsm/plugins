@@ -6,6 +6,7 @@
 
 - `Shikimori.js`
 - `anistar.js`
+- `dlna.js` — перегляд і відтворення WMP DLNA (`192.168.1.2:2869`) напряму з Lampa без додаткових серверів на ПК
 - `hide_comments.js`
 - `key_test.js`
 - `kp_reviews.js`
