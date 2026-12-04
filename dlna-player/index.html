@@ -1,0 +1,3036 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>DLNA Player</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0e13;
+    color: #e9eff6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.35;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* ===== BROWSER VIEW ===== */
+  #browserView {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    background: #0b0e13;
+  }
+
+  .topbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px 14px 32px;
+    background: #10151d;
+    border-bottom: 1px solid #1e2736;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    margin-right: 24px;
+    flex-shrink: 0;
+  }
+
+  .brand-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #4ea8ff;
+    margin-right: 12px;
+    box-shadow: 0 0 12px rgba(78, 168, 255, 0.7);
+  }
+
+  .brand-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #f3f7fc;
+  }
+
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .nav-btn {
+    padding: 9px 16px;
+    margin-left: 8px;
+    border-radius: 8px;
+    background: #18202c;
+    color: #b7c5d8;
+    font-size: 16px;
+    font-weight: 600;
+    border: 2px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .nav-btn.active {
+    background: #203148;
+    color: #ffffff;
+  }
+
+  .nav-btn.focused {
+    background: #2b7de9;
+    color: #ffffff;
+    border-color: #93ccff;
+    box-shadow: 0 0 0 3px rgba(78, 168, 255, 0.28);
+  }
+
+  .subbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 32px;
+    background: #0e131a;
+    border-bottom: 1px solid #19212e;
+    font-size: 15px;
+    color: #8fa1b8;
+  }
+
+  .breadcrumb {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 72%;
+  }
+
+  .breadcrumb strong {
+    color: #dce7f5;
+    font-weight: 600;
+  }
+
+  .status-badge {
+    font-size: 14px;
+    color: #7f92aa;
+    white-space: nowrap;
+  }
+
+  .list-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 32px 28px 32px;
+  }
+
+  .list-wrap::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .list-wrap::-webkit-scrollbar-thumb {
+    background: #283446;
+    border-radius: 3px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: #131922;
+    border: 2px solid transparent;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .row.focused {
+    background: #1b2a3e;
+    border-color: #58b4ff;
+    box-shadow: 0 0 0 3px rgba(88, 180, 255, 0.22);
+  }
+
+  .row-ico {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+    background: #1b2432;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 16px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .row-ico svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .row-ico img {
+    width: 46px;
+    height: 46px;
+    object-fit: cover;
+  }
+
+  .row-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row-title {
+    font-size: 19px;
+    font-weight: 600;
+    color: #f0f5fb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-meta {
+    margin-top: 3px;
+    font-size: 14px;
+    color: #889cb5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-right {
+    margin-left: 16px;
+    font-size: 14px;
+    color: #7c92ad;
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  .row-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    background: #4ea8ff;
+  }
+
+  .empty-box {
+    margin-top: 64px;
+    text-align: center;
+    color: #8fa1b8;
+    font-size: 20px;
+  }
+
+  .empty-sub {
+    margin-top: 10px;
+    font-size: 15px;
+    color: #66788e;
+  }
+
+  .footer-hint {
+    flex-shrink: 0;
+    padding: 9px 32px;
+    background: #0e131a;
+    border-top: 1px solid #19212e;
+    font-size: 14px;
+    color: #6e8199;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ===== PLAYER VIEW ===== */
+  #playerView {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: #000000;
+    z-index: 20;
+  }
+
+  #videoEl {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    object-fit: contain;
+  }
+
+  #oipfHost {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+  }
+
+  #oipfHost object {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  #videoEl.cover-mode {
+    object-fit: cover;
+  }
+
+  video::cue {
+    background-color: rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    font-size: 26px;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+  }
+
+  /* Compact top-right seek / status pill (ONLY shown during seek or track switch) */
+  #seekPill {
+    position: absolute;
+    top: 22px;
+    right: 28px;
+    min-width: 210px;
+    padding: 10px 16px 12px 16px;
+    border-radius: 10px;
+    background: rgba(12, 16, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f3f7fc;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+    z-index: 30;
+  }
+
+  #seekPill.visible {
+    opacity: 1;
+  }
+
+  .pill-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .pill-time {
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.3px;
+  }
+
+  .pill-total {
+    font-size: 14px;
+    color: #9cb0c8;
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pill-delta {
+    margin-left: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #6cc0ff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pill-bar-bg {
+    margin-top: 8px;
+    width: 100%;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.22);
+    overflow: hidden;
+  }
+
+  .pill-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: #58b4ff;
+  }
+
+  /* Compact top-right toast pill (for quick audio/sub/aspect hotkeys) */
+  #toastPill {
+    position: absolute;
+    top: 22px;
+    right: 28px;
+    max-width: 460px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: rgba(12, 16, 22, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f3f7fc;
+    font-size: 17px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+    z-index: 32;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #toastPill.visible {
+    opacity: 1;
+  }
+
+  /* Minimal loading dot (only while buffering initial stream) */
+  #bufferDot {
+    position: absolute;
+    top: 24px;
+    left: 28px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    background: rgba(12, 16, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #c7d6e8;
+    font-size: 14px;
+    z-index: 28;
+  }
+
+  /* On-demand right-side Quick Menu (only when user presses ▲/▼) */
+  #playerMenu {
+    position: absolute;
+    top: 20px;
+    right: 24px;
+    bottom: 20px;
+    width: 390px;
+    border-radius: 14px;
+    background: rgba(13, 18, 26, 0.93);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 40;
+  }
+
+  .pm-head {
+    padding: 16px 18px 12px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .pm-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #f4f8fd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pm-sub {
+    margin-top: 4px;
+    font-size: 14px;
+    color: #8fa5bf;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pm-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+
+  .pm-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    margin-bottom: 6px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 2px solid transparent;
+    color: #e4edf7;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .pm-item.focused {
+    background: #234066;
+    border-color: #58b4ff;
+    color: #ffffff;
+  }
+
+  .pm-item-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 10px;
+  }
+
+  .pm-item-val {
+    font-size: 14px;
+    color: #8cb8e8;
+    flex-shrink: 0;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pm-item.active-opt .pm-item-label {
+    color: #6cc0ff;
+    font-weight: 700;
+  }
+
+  .pm-foot {
+    padding: 10px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    color: #7c92ad;
+  }
+
+  /* Next-up compact card */
+  #nextUpBox {
+    position: absolute;
+    top: 24px;
+    right: 28px;
+    width: 380px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: rgba(14, 19, 27, 0.92);
+    border: 1px solid #4ea8ff;
+    z-index: 42;
+  }
+
+  .nu-label {
+    font-size: 14px;
+    color: #79beff;
+    font-weight: 600;
+  }
+
+  .nu-title {
+    margin-top: 6px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nu-hint {
+    margin-top: 8px;
+    font-size: 14px;
+    color: #9cb0c8;
+  }
+
+  /* Diagnostics overlay */
+  #diagBox {
+    position: absolute;
+    top: 20px;
+    left: 24px;
+    width: 560px;
+    max-height: 85%;
+    overflow-y: auto;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: rgba(8, 12, 18, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #d6e4f4;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    z-index: 45;
+  }
+
+  /* Error modal inside player */
+  #playerErrorBox {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 520px;
+    padding: 24px 26px;
+    border-radius: 14px;
+    background: rgba(18, 22, 30, 0.95);
+    border: 2px solid #ff6b6b;
+    text-align: center;
+    z-index: 50;
+  }
+
+  .pe-title {
+    font-size: 21px;
+    font-weight: 700;
+    color: #ff8e8e;
+  }
+
+  .pe-msg {
+    margin-top: 10px;
+    font-size: 16px;
+    color: #dce6f2;
+    word-break: break-word;
+  }
+
+  .pe-hint {
+    margin-top: 16px;
+    font-size: 15px;
+    color: #9ab0c7;
+  }
+
+  /* ===== SETTINGS MODAL ===== */
+  #settingsModal {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(6, 9, 14, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+  }
+
+  .modal-card {
+    width: 680px;
+    max-height: 90%;
+    overflow-y: auto;
+    padding: 24px 28px;
+    border-radius: 14px;
+    background: #131922;
+    border: 1px solid #2b384d;
+  }
+
+  .modal-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f3f7fc;
+    margin: 0 0 16px 0;
+  }
+
+  .set-row {
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: #19212e;
+    border: 2px solid transparent;
+  }
+
+  .set-row.focused {
+    background: #203149;
+    border-color: #58b4ff;
+  }
+
+  .set-label {
+    font-size: 15px;
+    color: #9cb0c8;
+    margin-bottom: 6px;
+  }
+
+  .set-input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 7px;
+    border: 1px solid #324259;
+    background: #0e131b;
+    color: #ffffff;
+    font-size: 17px;
+    outline: none;
+  }
+
+  .set-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .set-val {
+    font-size: 17px;
+    font-weight: 600;
+    color: #6cc0ff;
+  }
+
+  .set-actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .set-btn {
+    padding: 11px 18px;
+    margin-right: 10px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: #1f2b3c;
+    color: #e9eff6;
+    font-size: 16px;
+    font-weight: 600;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+
+  .set-btn.focused {
+    background: #2b7de9;
+    color: #ffffff;
+    border-color: #93ccff;
+  }
+
+  #settingsMsg {
+    margin-top: 10px;
+    font-size: 15px;
+    color: #8fd9a8;
+    min-height: 22px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== BROWSER VIEW ===== -->
+<div id="browserView">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div class="brand-title">DLNA Player</div>
+    </div>
+    <div class="nav-tabs" id="navTabs"></div>
+  </div>
+  <div class="subbar">
+    <div class="breadcrumb" id="breadcrumb">Папки</div>
+    <div class="status-badge" id="statusBadge">Завантаження...</div>
+  </div>
+  <div class="list-wrap" id="listWrap"></div>
+  <div class="footer-hint">
+    <div>Пульт: ▲ ▼ вибір &bull; OK відкрити &bull; Back назад</div>
+    <div id="footerHost"></div>
+  </div>
+</div>
+
+<!-- ===== PLAYER VIEW ===== -->
+<div id="playerView" class="hidden">
+  <video id="videoEl" preload="metadata" playsinline></video>
+  <div id="oipfHost" class="hidden"></div>
+
+  <div id="bufferDot" class="hidden">Буферизація...</div>
+
+  <div id="seekPill">
+    <div class="pill-top">
+      <div><span class="pill-time" id="pillCur">00:00</span><span class="pill-total" id="pillTot">/ 00:00</span></div>
+      <div class="pill-delta" id="pillDelta"></div>
+    </div>
+    <div class="pill-bar-bg"><div class="pill-bar-fill" id="pillFill"></div></div>
+  </div>
+
+  <div id="toastPill"></div>
+
+  <div id="playerMenu" class="hidden">
+    <div class="pm-head">
+      <div class="pm-title" id="pmTitle"></div>
+      <div class="pm-sub" id="pmSub"></div>
+    </div>
+    <div class="pm-list" id="pmList"></div>
+    <div class="pm-foot" id="pmFoot">▲ ▼ вибір &bull; OK застосувати &bull; Back закрити</div>
+  </div>
+
+  <div id="nextUpBox" class="hidden">
+    <div class="nu-label" id="nuLabel">Далі через 5 с</div>
+    <div class="nu-title" id="nuTitle"></div>
+    <div class="nu-hint">OK — відтворити зараз &bull; Back — скасувати</div>
+  </div>
+
+  <pre id="diagBox" class="hidden"></pre>
+
+  <div id="playerErrorBox" class="hidden">
+    <div class="pe-title">Помилка відтворення</div>
+    <div class="pe-msg" id="peMsg"></div>
+    <div class="pe-hint">OK — повторити &bull; Yellow / ▲ — змінити движок (HTML5/OIPF) &bull; Back — до списку</div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS MODAL ===== -->
+<div id="settingsModal" class="hidden">
+  <div class="modal-card">
+    <div class="modal-title">Налаштування DLNA</div>
+    <div class="set-row" id="setRowHost">
+      <div class="set-label">Адреса WMP DLNA (IP і порт UPnP)</div>
+      <input class="set-input" id="inpHost" type="text" value="">
+    </div>
+    <div class="set-row" id="setRowUuid">
+      <div class="set-label">WMP UUID</div>
+      <input class="set-input" id="inpUuid" type="text" value="">
+    </div>
+    <div class="set-row" id="setRowStep">
+      <div class="set-inline">
+        <div class="set-label" style="margin:0">Крок перемотування (◀ / ▶)</div>
+        <div class="set-val" id="valStep">10 с</div>
+      </div>
+    </div>
+    <div class="set-row" id="setRowAuto">
+      <div class="set-inline">
+        <div class="set-label" style="margin:0">Автоперехід до наступного файлу</div>
+        <div class="set-val" id="valAuto">Увімк</div>
+      </div>
+    </div>
+    <div class="set-row" id="setRowEngine">
+      <div class="set-inline">
+        <div class="set-label" style="margin:0">Движок плеєра (тест апаратного декодера)</div>
+        <div class="set-val" id="valEngine">HTML5 (&lt;video&gt;)</div>
+      </div>
+    </div>
+    <div class="set-actions" id="setActions">
+      <div class="set-btn" id="btnSetTest">Перевірити WMP</div>
+      <div class="set-btn" id="btnSetSave">Зберегти</div>
+      <div class="set-btn hidden" id="btnSetInstall">У «Мої застосунки»</div>
+      <div class="set-btn" id="btnSetClose">Закрити</div>
+    </div>
+    <div id="settingsMsg"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * CONFIG & STORAGE
+   * ========================================================= */
+  var STORAGE_CFG = 'vidaa_dlna_cfg_v1';
+  var STORAGE_POS = 'vidaa_dlna_pos_v1';
+
+  var DEFAULT_CFG = {
+    host: 'http://192.168.1.2:2869',
+    uuid: '5833bde6-2770-4ccf-a03f-6536aef1f124',
+    controlUrl: '',
+    seekStep: 10,
+    autoNext: true,
+    engine: 'html5'
+  };
+
+  var ROOT_TABS = [
+    { id: '15', title: 'Папки' },
+    { id: '2',  title: 'Відео' },
+    { id: '8',  title: 'Усі відео' },
+    { id: 'E',  title: 'Серії' },
+    { id: '0',  title: 'Корінь' },
+    { id: '_refresh', title: 'Оновити' },
+    { id: '_settings', title: 'Налаштування' }
+  ];
+
+  var PAGE_SIZE = 120;
+
+  function loadCfg() {
+    var out = {
+      host: DEFAULT_CFG.host,
+      uuid: DEFAULT_CFG.uuid,
+      controlUrl: DEFAULT_CFG.controlUrl,
+      seekStep: DEFAULT_CFG.seekStep,
+      autoNext: DEFAULT_CFG.autoNext,
+      engine: DEFAULT_CFG.engine
+    };
+    try {
+      var raw = window.localStorage.getItem(STORAGE_CFG);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.host) out.host = String(parsed.host);
+          if (parsed.uuid) out.uuid = String(parsed.uuid);
+          if (parsed.controlUrl) out.controlUrl = String(parsed.controlUrl);
+          if (parsed.seekStep) out.seekStep = Number(parsed.seekStep) || 10;
+          if (typeof parsed.autoNext === 'boolean') out.autoNext = parsed.autoNext;
+          if (parsed.engine === 'oipf' || parsed.engine === 'html5') out.engine = parsed.engine;
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function saveCfg(c) {
+    try {
+      window.localStorage.setItem(STORAGE_CFG, JSON.stringify(c));
+    } catch (e) {}
+  }
+
+  var cfg = loadCfg();
+
+  function loadPositions() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_POS);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && typeof obj === 'object') return obj;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  var positions = loadPositions();
+
+  function persistPositions() {
+    try {
+      var keys = Object.keys(positions);
+      if (keys.length > 250) {
+        keys.sort(function (a, b) {
+          return (positions[b].updated || 0) - (positions[a].updated || 0);
+        });
+        var trimmed = {};
+        for (var i = 0; i < 200; i++) trimmed[keys[i]] = positions[keys[i]];
+        positions = trimmed;
+      }
+      window.localStorage.setItem(STORAGE_POS, JSON.stringify(positions));
+    } catch (e) {}
+  }
+
+  function posKey(item) {
+    return item ? String(item.id || item.origUrl || '') : '';
+  }
+
+  function saveVideoPos(item, time, duration) {
+    if (!item || !isFinite(time) || time < 0) return;
+    var k = posKey(item);
+    if (!k) return;
+    var dur = (isFinite(duration) && duration > 0) ? duration : 0;
+    if (dur > 0 && time / dur >= 0.96) {
+      positions[k] = { time: 0, duration: dur, done: true, updated: Date.now() };
+    } else if (time >= 5) {
+      positions[k] = { time: Math.floor(time), duration: Math.floor(dur), done: false, updated: Date.now() };
+    }
+    persistPositions();
+  }
+
+  function getSavedPos(item) {
+    var k = posKey(item);
+    return (k && positions[k]) ? positions[k] : null;
+  }
+
+  /* =========================================================
+   * DLNA / WMP SOAP CLIENT (via GM_xmlhttpRequest)
+   * ========================================================= */
+  function hasGmXhr() {
+    return typeof window.GM_xmlhttpRequest === 'function';
+  }
+
+  function normHost(h) {
+    var v = String(h || DEFAULT_CFG.host).trim();
+    if (!v) v = DEFAULT_CFG.host;
+    if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+    if (!/:[0-9]+$/.test(v)) v += ':2869';
+    return v.replace(/\/+$/, '');
+  }
+
+  function normUuid(u) {
+    var v = String(u || DEFAULT_CFG.uuid).trim();
+    if (!v) v = DEFAULT_CFG.uuid;
+    return v.replace(/^uuid:/i, '');
+  }
+
+  function getControlUrl() {
+    if (cfg.controlUrl) return cfg.controlUrl;
+    return normHost(cfg.host) + '/upnphost/udhisapi.dll?control=uuid:' + normUuid(cfg.uuid) + '+urn:upnp-org:serviceId:ContentDirectory';
+  }
+
+  function getDeviceDescUrl() {
+    return normHost(cfg.host) + '/upnphost/udhisapi.dll?content=uuid:' + normUuid(cfg.uuid);
+  }
+
+  function hostOnly(url) {
+    var m = /^https?:\/\/([^/:]+)/i.exec(url || '');
+    return m ? m[1] : '192.168.1.2';
+  }
+
+  function normalizeMediaHost(url) {
+    if (!url) return '';
+    var target = hostOnly(normHost(cfg.host));
+    return url.replace(/^(https?:\/\/)(127\.0\.0\.1|localhost)(?=[:/]|$)/i, '$1' + target);
+  }
+
+  function httpCall(opts) {
+    var aborted = false;
+    var req = null;
+
+    if (hasGmXhr()) {
+      try {
+        req = window.GM_xmlhttpRequest({
+          method: opts.method || 'GET',
+          url: opts.url,
+          headers: opts.headers || {},
+          data: opts.data || null,
+          timeout: opts.timeout || 12000,
+          onload: function (resp) {
+            if (aborted) return;
+            if (resp.status >= 200 && resp.status < 300) {
+              opts.ok(resp.responseText || '');
+            } else {
+              opts.fail('HTTP ' + resp.status);
+            }
+          },
+          onerror: function () {
+            if (!aborted) opts.fail('Мережева помилка (' + normHost(cfg.host) + ')');
+          },
+          ontimeout: function () {
+            if (!aborted) opts.fail('Таймаут з\'єднання з WMP');
+          }
+        });
+        return {
+          abort: function () {
+            aborted = true;
+            try { if (req && req.abort) req.abort(); } catch (e) {}
+          }
+        };
+      } catch (e) {}
+    }
+
+    var xhr = new XMLHttpRequest();
+    xhr.open(opts.method || 'GET', opts.url, true);
+    xhr.timeout = opts.timeout || 12000;
+    if (opts.headers) {
+      for (var k in opts.headers) {
+        if (Object.prototype.hasOwnProperty.call(opts.headers, k)) {
+          try { xhr.setRequestHeader(k, opts.headers[k]); } catch (eH) {}
+        }
+      }
+    }
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || aborted) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        opts.ok(xhr.responseText || '');
+      } else if (xhr.status === 0) {
+        opts.fail('CORS / мережа заблокувала запит (GM_xmlhttpRequest: ' + (hasGmXhr() ? 'помилка' : 'відсутній') + ')');
+      } else {
+        opts.fail('HTTP ' + xhr.status);
+      }
+    };
+    xhr.ontimeout = function () {
+      if (!aborted) opts.fail('Таймаут з\'єднання з WMP');
+    };
+    xhr.send(opts.data || null);
+
+    return {
+      abort: function () {
+        aborted = true;
+        try { xhr.abort(); } catch (e) {}
+      }
+    };
+  }
+
+  function escapeXml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function tagNode(parent, localName, prefix) {
+    var nodes = parent.getElementsByTagNameNS ? parent.getElementsByTagNameNS('*', localName) : null;
+    if (nodes && nodes.length) return nodes[0];
+    if (prefix) {
+      nodes = parent.getElementsByTagName(prefix + ':' + localName);
+      if (nodes && nodes.length) return nodes[0];
+    }
+    nodes = parent.getElementsByTagName(localName);
+    return (nodes && nodes.length) ? nodes[0] : null;
+  }
+
+  function tagText(parent, localName, prefix) {
+    var n = tagNode(parent, localName, prefix);
+    return n ? (n.textContent || '').trim() : '';
+  }
+
+  function parseDidl(didlText) {
+    var doc = new DOMParser().parseFromString(didlText, 'text/xml');
+    var containers = [];
+    var items = [];
+    var i, j;
+
+    var cNodes = doc.getElementsByTagName('container');
+    for (i = 0; i < cNodes.length; i++) {
+      var c = cNodes[i];
+      containers.push({
+        type: 'folder',
+        id: c.getAttribute('id') || '',
+        title: tagText(c, 'title', 'dc') || '(папка)',
+        count: parseInt(c.getAttribute('childCount') || '0', 10) || 0
+      });
+    }
+
+    var iNodes = doc.getElementsByTagName('item');
+    for (i = 0; i < iNodes.length; i++) {
+      var it = iNodes[i];
+      var cls = tagText(it, 'class', 'upnp');
+      var resNodes = it.getElementsByTagName('res');
+      var origUrl = '';
+      var origMime = '';
+      var origRes = '';
+      var duration = '';
+
+      for (j = 0; j < resNodes.length; j++) {
+        var r = resNodes[j];
+        var url = normalizeMediaHost((r.textContent || '').trim());
+        if (!url || !/^https?:\/\//i.test(url)) continue;
+
+        var proto = r.getAttribute('protocolInfo') || '';
+        var resolution = r.getAttribute('resolution') || '';
+        var dur = r.getAttribute('duration') || '';
+        var mime = proto.split(':')[2] || '';
+        var isTranscode = proto.indexOf('DLNA.ORG_CI=1') !== -1 || url.indexOf('formatID=') !== -1;
+
+        if (!isTranscode) {
+          origUrl = url;
+          origMime = mime;
+          origRes = resolution;
+          duration = dur;
+          break;
+        }
+      }
+
+      if (!origUrl) continue;
+      if (cls && cls.indexOf('videoItem') === -1 && origMime.indexOf('video/') !== 0) continue;
+
+      items.push({
+        type: 'video',
+        id: it.getAttribute('id') || origUrl,
+        title: tagText(it, 'title', 'dc') || it.getAttribute('id') || 'Video',
+        duration: duration,
+        resolution: origRes,
+        mime: origMime,
+        origUrl: origUrl,
+        art: normalizeMediaHost(tagText(it, 'albumArtURI', 'upnp'))
+      });
+    }
+
+    return { containers: containers, items: items };
+  }
+
+  function soapBrowse(objectId, start, count, ok, fail) {
+    var envelope =
+      '<?xml version="1.0" encoding="utf-8"?>' +
+      '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">' +
+      '<s:Body>' +
+      '<u:Browse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">' +
+      '<ObjectID>' + escapeXml(objectId || '0') + '</ObjectID>' +
+      '<BrowseFlag>BrowseDirectChildren</BrowseFlag>' +
+      '<Filter>*</Filter>' +
+      '<StartingIndex>' + (start || 0) + '</StartingIndex>' +
+      '<RequestedCount>' + (count || PAGE_SIZE) + '</RequestedCount>' +
+      '<SortCriteria></SortCriteria>' +
+      '</u:Browse>' +
+      '</s:Body>' +
+      '</s:Envelope>';
+
+    return httpCall({
+      method: 'POST',
+      url: getControlUrl(),
+      headers: {
+        'Content-Type': 'text/xml; charset="utf-8"',
+        'SOAPACTION': '"urn:schemas-upnp-org:service:ContentDirectory:1#Browse"'
+      },
+      data: envelope,
+      timeout: 12000,
+      ok: function (xmlText) {
+        try {
+          var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+          var resultStr = tagText(doc, 'Result');
+          var totalMatches = parseInt(tagText(doc, 'TotalMatches') || '0', 10) || 0;
+          var numberReturned = parseInt(tagText(doc, 'NumberReturned') || '0', 10) || 0;
+          var parsed = resultStr ? parseDidl(resultStr) : { containers: [], items: [] };
+          ok({
+            objectId: objectId,
+            totalMatches: totalMatches,
+            numberReturned: numberReturned,
+            containers: parsed.containers,
+            items: parsed.items
+          });
+        } catch (e) {
+          fail('Помилка розбору XML від DLNA');
+        }
+      },
+      fail: fail
+    });
+  }
+
+  function discoverControlUrl(ok, fail) {
+    return httpCall({
+      method: 'GET',
+      url: getDeviceDescUrl(),
+      timeout: 6000,
+      ok: function (xmlText) {
+        try {
+          var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+          var svcs = doc.getElementsByTagName('service');
+          var name = tagText(doc, 'friendlyName') || 'DLNA Server';
+          var found = '';
+          for (var i = 0; i < svcs.length; i++) {
+            var st = tagText(svcs[i], 'serviceType');
+            if (st.indexOf('ContentDirectory') !== -1) {
+              var cu = tagText(svcs[i], 'controlURL');
+              if (cu) {
+                found = /^https?:\/\//i.test(cu) ? cu : (normHost(cfg.host) + (cu.charAt(0) === '/' ? '' : '/') + cu);
+                break;
+              }
+            }
+          }
+          if (found) {
+            cfg.controlUrl = found;
+            saveCfg(cfg);
+          }
+          ok({ name: name, controlUrl: found || getControlUrl() });
+        } catch (e) {
+          fail('Не вдалося розібрати опис пристрою WMP');
+        }
+      },
+      fail: fail
+    });
+  }
+
+  /* =========================================================
+   * HELPERS
+   * ========================================================= */
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    var s = Math.floor(sec);
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var r = s % 60;
+    var mm = (m < 10 ? '0' : '') + m;
+    var ss = (r < 10 ? '0' : '') + r;
+    if (h > 0) return h + ':' + mm + ':' + ss;
+    return mm + ':' + ss;
+  }
+
+  function fmtDelta(sec) {
+    var n = Math.round(sec);
+    var sign = n >= 0 ? '+' : '-';
+    var abs = Math.abs(n);
+    if (abs >= 60) {
+      var m = Math.floor(abs / 60);
+      var s = abs % 60;
+      return sign + m + 'м' + (s ? (' ' + s + 'с') : '');
+    }
+    return sign + abs + 'с';
+  }
+
+  function fmtBadge(item) {
+    var parts = [];
+    if (item.mime) {
+      parts.push(item.mime.replace('video/', '').replace('x-matroska', 'MKV').replace('x-', '').toUpperCase());
+    }
+    if (item.resolution && item.resolution !== 'None') parts.push(item.resolution);
+    if (item.duration) parts.push(item.duration.replace(/\.\d+$/, ''));
+    return parts.join(' • ');
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* =========================================================
+   * DOM REFS
+   * ========================================================= */
+  var elBrowserView = document.getElementById('browserView');
+  var elNavTabs = document.getElementById('navTabs');
+  var elBreadcrumb = document.getElementById('breadcrumb');
+  var elStatusBadge = document.getElementById('statusBadge');
+  var elListWrap = document.getElementById('listWrap');
+  var elFooterHost = document.getElementById('footerHost');
+
+  var elPlayerView = document.getElementById('playerView');
+  var videoEl = document.getElementById('videoEl');
+  var elOipfHost = document.getElementById('oipfHost');
+  var elBufferDot = document.getElementById('bufferDot');
+  var elSeekPill = document.getElementById('seekPill');
+  var elPillCur = document.getElementById('pillCur');
+  var elPillTot = document.getElementById('pillTot');
+  var elPillDelta = document.getElementById('pillDelta');
+  var elPillFill = document.getElementById('pillFill');
+  var elToastPill = document.getElementById('toastPill');
+  var elPlayerMenu = document.getElementById('playerMenu');
+  var elPmTitle = document.getElementById('pmTitle');
+  var elPmSub = document.getElementById('pmSub');
+  var elPmList = document.getElementById('pmList');
+  var elPmFoot = document.getElementById('pmFoot');
+  var elNextUpBox = document.getElementById('nextUpBox');
+  var elNuLabel = document.getElementById('nuLabel');
+  var elNuTitle = document.getElementById('nuTitle');
+  var elDiagBox = document.getElementById('diagBox');
+  var elPlayerErrorBox = document.getElementById('playerErrorBox');
+  var elPeMsg = document.getElementById('peMsg');
+
+  var elSettingsModal = document.getElementById('settingsModal');
+  var elInpHost = document.getElementById('inpHost');
+  var elInpUuid = document.getElementById('inpUuid');
+  var elValStep = document.getElementById('valStep');
+  var elValAuto = document.getElementById('valAuto');
+  var elValEngine = document.getElementById('valEngine');
+  var elSettingsMsg = document.getElementById('settingsMsg');
+  var elBtnInstall = document.getElementById('btnSetInstall');
+
+  /* =========================================================
+   * APP STATE
+   * ========================================================= */
+  var appMode = 'browser'; // 'browser' | 'player' | 'settings'
+
+  // Browser state
+  var navZone = 'list'; // 'nav' | 'list'
+  var navFocusIdx = 0;
+  var activeRootId = '15';
+  var folderStack = [{ id: '15', title: 'Папки' }];
+  var currentRows = []; // mixed folders + videos + optional 'more'
+  var currentVideos = [];
+  var listFocusIdx = 0;
+  var currentTotal = 0;
+  var currentLoaded = 0;
+  var activeBrowseReq = null;
+
+  // Player state
+  var playerSub = 'clean'; // 'clean' | 'menu' | 'nextup' | 'error'
+  var playlist = [];
+  var playIdx = -1;
+  var currentItem = null;
+  var aspectCover = false;
+  var diagVisible = false;
+  var diagTimer = null;
+  var saveTimer = null;
+
+  // Seek state (debounced commit for smooth MKV decoding on TV)
+  var seekPendingTarget = null;
+  var seekDeltaAccum = 0;
+  var seekCommitTimer = null;
+  var seekHideTimer = null;
+  var seekStreakCount = 0;
+  var seekLastPressMs = 0;
+  var toastTimer = null;
+
+  // Audio/subtitle switching state
+  var audioSwitchLock = false;
+  var lastAudioSwitchInfo = '';
+
+  // Player menu state
+  var menuLevel = 'main'; // 'main' | 'audio' | 'subs' | 'playlist'
+  var menuItems = [];
+  var menuFocusIdx = 0;
+
+  // Next-up countdown
+  var nextUpTimer = null;
+  var nextUpLeft = 0;
+
+  // Settings state
+  var setFocusIdx = 0;
+  var setItems = [];
+  var setTempStep = 10;
+  var setTempAuto = true;
+  var setTempEngine = 'html5';
+
+  // OIPF VideoOnDemand backend state
+  var oipfObj = null;
+  var oipfPollTimer = null;
+  var oipfLastState = -1;
+  var oipfResumePending = 0;
+  var oipfLog = [];
+
+  /* =========================================================
+   * BROWSER RENDER & LOGIC
+   * ========================================================= */
+  var SVG_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="#6cc0ff" stroke-width="2"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>';
+  var SVG_VIDEO = '<svg viewBox="0 0 24 24" fill="none" stroke="#9cb8d9" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="#9cb8d9" stroke="none"/></svg>';
+  var SVG_MORE = '<svg viewBox="0 0 24 24" fill="none" stroke="#6cc0ff" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>';
+
+  function renderNavTabs() {
+    var html = '';
+    for (var i = 0; i < ROOT_TABS.length; i++) {
+      var t = ROOT_TABS[i];
+      var cls = 'nav-btn';
+      if (t.id === activeRootId) cls += ' active';
+      if (navZone === 'nav' && navFocusIdx === i) cls += ' focused';
+      html += '<div class="' + cls + '" data-nav="' + i + '">' + escHtml(t.title) + '</div>';
+    }
+    elNavTabs.innerHTML = html;
+    elFooterHost.textContent = normHost(cfg.host) + ' · ' + (cfg.engine === 'oipf' ? 'OIPF' : 'HTML5') + (hasGmXhr() ? ' · GM' : ' · XHR');
+  }
+
+  function renderBreadcrumb() {
+    var parts = [];
+    for (var i = 0; i < folderStack.length; i++) {
+      var title = escHtml(folderStack[i].title);
+      if (i === folderStack.length - 1) parts.push('<strong>' + title + '</strong>');
+      else parts.push(title);
+    }
+    elBreadcrumb.innerHTML = parts.join(' &rsaquo; ');
+  }
+
+  function renderBrowserList() {
+    renderBreadcrumb();
+    if (!currentRows.length) {
+      elListWrap.innerHTML = '<div class="empty-box">Папка порожня<div class="empty-sub">Натисніть Back або оберіть інший розділ зверху</div></div>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < currentRows.length; i++) {
+      var r = currentRows[i];
+      var focused = (navZone === 'list' && listFocusIdx === i) ? ' focused' : '';
+      if (r.type === 'folder') {
+        html +=
+          '<div class="row' + focused + '" data-row="' + i + '">' +
+            '<div class="row-ico">' + SVG_FOLDER + '</div>' +
+            '<div class="row-body">' +
+              '<div class="row-title">' + escHtml(r.title) + '</div>' +
+              '<div class="row-meta">' + (r.count ? (r.count + ' ел.') : 'Папка') + '</div>' +
+            '</div>' +
+            '<div class="row-right">&rsaquo;</div>' +
+          '</div>';
+      } else if (r.type === 'video') {
+        var sp = getSavedPos(r);
+        var pct = 0;
+        var rightTxt = '';
+        if (sp) {
+          if (sp.done) {
+            pct = 100;
+            rightTxt = 'Переглянуто';
+          } else if (sp.time > 0) {
+            pct = sp.duration > 0 ? Math.min(100, Math.round((sp.time / sp.duration) * 100)) : 0;
+            rightTxt = 'Продовжити ' + fmtTime(sp.time);
+          }
+        }
+        var icoHtml = r.art
+          ? ('<img src="' + escHtml(r.art) + '" onerror="this.style.display=\'none\'">')
+          : SVG_VIDEO;
+        html +=
+          '<div class="row' + focused + '" data-row="' + i + '">' +
+            '<div class="row-ico">' + icoHtml + '</div>' +
+            '<div class="row-body">' +
+              '<div class="row-title">' + escHtml(r.title) + '</div>' +
+              '<div class="row-meta">' + escHtml(fmtBadge(r) || 'Відео') + '</div>' +
+            '</div>' +
+            (rightTxt ? ('<div class="row-right">' + escHtml(rightTxt) + '</div>') : '') +
+            (pct > 0 ? ('<div class="row-progress" style="width:' + pct + '%"></div>') : '') +
+          '</div>';
+      } else if (r.type === 'more') {
+        html +=
+          '<div class="row' + focused + '" data-row="' + i + '">' +
+            '<div class="row-ico">' + SVG_MORE + '</div>' +
+            '<div class="row-body">' +
+              '<div class="row-title">' + escHtml(r.title) + '</div>' +
+              '<div class="row-meta">Наступна сторінка</div>' +
+            '</div>' +
+          '</div>';
+      }
+    }
+    elListWrap.innerHTML = html;
+    scrollFocusedRowIntoView();
+  }
+
+  function scrollFocusedRowIntoView() {
+    if (navZone !== 'list') return;
+    var rowEl = elListWrap.querySelector('.row.focused');
+    if (!rowEl) return;
+    var wrapRect = elListWrap.getBoundingClientRect();
+    var rowRect = rowEl.getBoundingClientRect();
+    var targetTop = elListWrap.scrollTop + (rowRect.top - wrapRect.top) - (wrapRect.height / 2) + (rowRect.height / 2);
+    if (targetTop < 0) targetTop = 0;
+    elListWrap.scrollTop = targetTop;
+  }
+
+  function updateBrowserFocusOnly() {
+    renderNavTabs();
+    var rows = elListWrap.querySelectorAll('.row');
+    for (var i = 0; i < rows.length; i++) {
+      if (navZone === 'list' && i === listFocusIdx) rows[i].classList.add('focused');
+      else rows[i].classList.remove('focused');
+    }
+    scrollFocusedRowIntoView();
+  }
+
+  function loadCurrentFolder(start, append) {
+    if (activeBrowseReq) {
+      activeBrowseReq.abort();
+      activeBrowseReq = null;
+    }
+    var top = folderStack[folderStack.length - 1];
+    elStatusBadge.textContent = 'Завантаження...';
+    if (!append) {
+      elListWrap.innerHTML = '<div class="empty-box">Завантаження ' + escHtml(top.title) + '...</div>';
+    }
+
+    activeBrowseReq = soapBrowse(top.id, start, PAGE_SIZE, function (data) {
+      activeBrowseReq = null;
+      if (!append) {
+        currentRows = [];
+        currentVideos = [];
+        listFocusIdx = 0;
+      } else {
+        if (currentRows.length && currentRows[currentRows.length - 1].type === 'more') {
+          currentRows.pop();
+        }
+      }
+
+      var i;
+      for (i = 0; i < data.containers.length; i++) {
+        currentRows.push(data.containers[i]);
+      }
+      for (i = 0; i < data.items.length; i++) {
+        currentRows.push(data.items[i]);
+        currentVideos.push(data.items[i]);
+      }
+
+      currentTotal = data.totalMatches || currentRows.length;
+      currentLoaded = start + (data.numberReturned || (data.containers.length + data.items.length));
+
+      if (currentTotal > currentLoaded) {
+        currentRows.push({
+          type: 'more',
+          nextStart: currentLoaded,
+          title: 'Завантажити ще (' + currentLoaded + ' / ' + currentTotal + ')'
+        });
+      }
+
+      elStatusBadge.textContent = currentRows.length + (currentTotal > currentRows.length ? (' / ' + currentTotal) : '') + ' ел.';
+      navZone = currentRows.length ? 'list' : 'nav';
+      renderNavTabs();
+      renderBrowserList();
+    }, function (err) {
+      activeBrowseReq = null;
+      elStatusBadge.textContent = 'Помилка';
+      if (!append) {
+        currentRows = [];
+        currentVideos = [];
+        navZone = 'nav';
+        renderNavTabs();
+        elListWrap.innerHTML =
+          '<div class="empty-box" style="color:#ff8e8e">Не вдалося підключитись до DLNA' +
+          '<div class="empty-sub">' + escHtml(err) + '</div>' +
+          '<div class="empty-sub">Перевірте ПК (' + escHtml(normHost(cfg.host)) + ') або відкрийте «Налаштування»</div></div>';
+      }
+    });
+  }
+
+  function openRootTab(tab) {
+    if (tab.id === '_refresh') {
+      loadCurrentFolder(0, false);
+      return;
+    }
+    if (tab.id === '_settings') {
+      openSettings();
+      return;
+    }
+    activeRootId = tab.id;
+    folderStack = [{ id: tab.id, title: tab.title }];
+    loadCurrentFolder(0, false);
+  }
+
+  function activateBrowserRow(idx) {
+    var r = currentRows[idx];
+    if (!r) return;
+    if (r.type === 'folder') {
+      folderStack.push({ id: r.id, title: r.title });
+      loadCurrentFolder(0, false);
+    } else if (r.type === 'more') {
+      loadCurrentFolder(r.nextStart, true);
+    } else if (r.type === 'video') {
+      var vIdx = currentVideos.indexOf(r);
+      startPlayer(currentVideos, vIdx >= 0 ? vIdx : 0);
+    }
+  }
+
+  /* =========================================================
+   * PLAYER CORE (HTML5 + EXPERIMENTAL OIPF HARDWARE ENGINE)
+   * ========================================================= */
+  function isOipfEngine() {
+    return cfg.engine === 'oipf';
+  }
+
+  function engineLabel(eng) {
+    return eng === 'oipf' ? 'OIPF (апаратний)' : 'HTML5 (<video>)';
+  }
+
+  function addOipfLog(msg) {
+    oipfLog.push(msg);
+    if (oipfLog.length > 14) oipfLog.shift();
+  }
+
+  function getCurrentTimeSec() {
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var pos = Number(oipfObj.playPosition);
+        if (isFinite(pos) && pos >= 0) return pos / 1000;
+      } catch (e) {}
+      return 0;
+    }
+    return isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+  }
+
+  function getDurationSec() {
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var dur = Number(oipfObj.playTime);
+        if (isFinite(dur) && dur > 0) return dur / 1000;
+      } catch (e) {}
+      return NaN;
+    }
+    return videoEl.duration;
+  }
+
+  function isPausedState() {
+    if (isOipfEngine() && oipfObj) {
+      try {
+        return oipfObj.playState === 2 || oipfObj.speed === 0;
+      } catch (e) {}
+      return false;
+    }
+    return !!videoEl.paused;
+  }
+
+  function seekToSec(sec) {
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var ok = oipfObj.seek(Math.max(0, Math.round(sec * 1000)));
+        addOipfLog('seek(' + Math.round(sec) + 's) => ' + ok);
+      } catch (e) {
+        addOipfLog('seek ERR: ' + String(e));
+      }
+      return;
+    }
+    try { videoEl.currentTime = sec; } catch (e) {}
+  }
+
+  function destroyOipf() {
+    clearInterval(oipfPollTimer);
+    oipfPollTimer = null;
+    oipfLastState = -1;
+    oipfResumePending = 0;
+    if (oipfObj) {
+      try { oipfObj.onPlayStateChange = null; } catch (e) {}
+      try { if (typeof oipfObj.stop === 'function') oipfObj.stop(); } catch (e) {}
+      try { if (oipfObj.parentNode) oipfObj.parentNode.removeChild(oipfObj); } catch (e) {}
+      oipfObj = null;
+    }
+    elOipfHost.innerHTML = '';
+  }
+
+  function handleOipfStateChange() {
+    if (!oipfObj || appMode !== 'player' || !isOipfEngine()) return;
+    var st = -1;
+    try { st = oipfObj.playState; } catch (e) { return; }
+    if (st === oipfLastState) return;
+    oipfLastState = st;
+    var stNames = { 0: 'STOPPED', 1: 'PLAYING', 2: 'PAUSED', 3: 'CONNECTING', 4: 'BUFFERING', 5: 'FINISHED', 6: 'ERROR' };
+    addOipfLog('playState=' + st + ' (' + (stNames[st] || '?') + ')');
+
+    if (st === 1) {
+      elBufferDot.classList.add('hidden');
+      elPlayerErrorBox.classList.add('hidden');
+      if (playerSub === 'error') playerSub = 'clean';
+      if (oipfResumePending > 0) {
+        var rSec = oipfResumePending;
+        oipfResumePending = 0;
+        var dur = getDurationSec();
+        if (!isFinite(dur) || rSec < dur - 10) {
+          seekToSec(rSec);
+          showToast('Продовжено з ' + fmtTime(rSec), 2000);
+        }
+      }
+    } else if (st === 3 || st === 4) {
+      elBufferDot.classList.remove('hidden');
+    } else if (st === 2) {
+      elBufferDot.classList.add('hidden');
+    } else if (st === 5) {
+      elBufferDot.classList.add('hidden');
+      if (currentItem) saveVideoPos(currentItem, getDurationSec() || getCurrentTimeSec(), getDurationSec());
+      if (cfg.autoNext && playIdx + 1 < playlist.length) {
+        startNextUpCountdown();
+      } else {
+        showToast('Відтворення завершено', 2500);
+      }
+    } else if (st === 6) {
+      elBufferDot.classList.add('hidden');
+      var errCode = -1;
+      try { errCode = oipfObj.error; } catch (e) {}
+      var errMap = {
+        0: 'A/V формат не підтримується (0)',
+        1: 'Не вдалося підключитись до сервера (1)',
+        2: 'Невідома помилка OIPF (2)',
+        3: 'Недостатньо ресурсів (3)',
+        4: 'Пошкоджений потік (4)',
+        5: 'Контент недоступний (5)',
+        6: 'Позиція недоступна (6)'
+      };
+      addOipfLog('error=' + errCode);
+      elPeMsg.textContent = 'OIPF: ' + (errMap[errCode] || ('код ' + errCode)) + ' | ' + oipfLog.slice(-3).join(' ; ');
+      playerSub = 'error';
+      elPlayerErrorBox.classList.remove('hidden');
+    }
+    refreshDiagIfVisible();
+    if (playerSub === 'menu') renderPlayerMenu();
+  }
+
+  function startOipf(item, resumeSec) {
+    destroyOipf();
+    oipfLog = [];
+    oipfResumePending = resumeSec || 0;
+
+    videoEl.classList.add('hidden');
+    elOipfHost.classList.remove('hidden');
+
+    var obj = null;
+    var createdVia = '';
+    try {
+      if (window.oipfObjectFactory && typeof window.oipfObjectFactory.createVideoMpegObject === 'function') {
+        obj = window.oipfObjectFactory.createVideoMpegObject();
+        createdVia = 'createVideoMpegObject';
+        addOipfLog('created via createVideoMpegObject');
+      } else {
+        addOipfLog('oipfObjectFactory.createVideoMpegObject відсутній');
+      }
+    } catch (e1) {
+      addOipfLog('createVideoMpegObject ERR: ' + String(e1));
+    }
+
+    if (!obj) {
+      try {
+        obj = document.createElement('object');
+        obj.type = item.mime || 'video/mp4';
+        createdVia = '<object type="' + obj.type + '">';
+        addOipfLog('fallback ' + createdVia);
+      } catch (e2) {
+        addOipfLog('fallback <object> ERR: ' + String(e2));
+      }
+    }
+
+    if (!obj) {
+      elBufferDot.classList.add('hidden');
+      elPeMsg.textContent = 'OIPF недоступний: ' + oipfLog.join(' ; ');
+      playerSub = 'error';
+      elPlayerErrorBox.classList.remove('hidden');
+      return;
+    }
+
+    oipfObj = obj;
+    try {
+      obj.style.width = '100%';
+      obj.style.height = '100%';
+      obj.width = '1280';
+      obj.height = '720';
+    } catch (eS) {}
+
+    elOipfHost.appendChild(obj);
+
+    try {
+      if (typeof obj.getSupportedTypes === 'function') {
+        var sup = obj.getSupportedTypes();
+        addOipfLog('supportedTypes=' + (sup ? String(sup).slice(0, 120) : 'none'));
+      }
+    } catch (eSup) {
+      addOipfLog('getSupportedTypes ERR: ' + String(eSup));
+    }
+
+    try { obj.onPlayStateChange = handleOipfStateChange; } catch (eEv) {}
+    try {
+      if (typeof obj.addEventListener === 'function') {
+        obj.addEventListener('PlayStateChange', handleOipfStateChange, false);
+      }
+    } catch (eEv2) {}
+
+    var setOk = false;
+    try {
+      if (typeof obj.setSource === 'function') {
+        var sr = obj.setSource(item.origUrl);
+        addOipfLog('setSource() => ' + sr);
+        setOk = true;
+      }
+    } catch (eSrc) {
+      addOipfLog('setSource ERR: ' + String(eSrc));
+    }
+
+    if (!setOk) {
+      try {
+        obj.type = item.mime || 'video/mp4';
+        obj.data = item.origUrl;
+        addOipfLog('set data + type=' + obj.type);
+      } catch (eData) {
+        addOipfLog('set data ERR: ' + String(eData));
+      }
+    }
+
+    try {
+      if (typeof obj.play === 'function') {
+        var pr = obj.play(1);
+        addOipfLog('play(1) => ' + pr);
+      } else {
+        addOipfLog('obj.play не функція (' + typeof obj.play + ')');
+        elBufferDot.classList.add('hidden');
+        elPeMsg.textContent = 'OIPF об\'єкт без play(): ' + oipfLog.join(' ; ');
+        playerSub = 'error';
+        elPlayerErrorBox.classList.remove('hidden');
+        return;
+      }
+    } catch (ePlay) {
+      addOipfLog('play(1) ERR: ' + String(ePlay));
+      elBufferDot.classList.add('hidden');
+      elPeMsg.textContent = 'OIPF play(1) помилка: ' + String(ePlay) + ' | ' + oipfLog.join(' ; ');
+      playerSub = 'error';
+      elPlayerErrorBox.classList.remove('hidden');
+      return;
+    }
+
+    oipfPollTimer = setInterval(handleOipfStateChange, 500);
+    handleOipfStateChange();
+    refreshDiagIfVisible();
+  }
+
+  function showToast(text, ms) {
+    clearTimeout(toastTimer);
+    elSeekPill.classList.remove('visible');
+    elToastPill.textContent = text;
+    elToastPill.classList.add('visible');
+    toastTimer = setTimeout(function () {
+      elToastPill.classList.remove('visible');
+    }, ms || 2200);
+  }
+
+  function showSeekPill(targetTime, duration, delta) {
+    clearTimeout(toastTimer);
+    elToastPill.classList.remove('visible');
+    clearTimeout(seekHideTimer);
+
+    var dur = (isFinite(duration) && duration > 0) ? duration : 0;
+    var cur = Math.max(0, dur > 0 ? Math.min(dur, targetTime) : targetTime);
+    elPillCur.textContent = fmtTime(cur);
+    elPillTot.textContent = dur > 0 ? ('/ ' + fmtTime(dur)) : '';
+    elPillDelta.textContent = delta ? fmtDelta(delta) : '';
+    var pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+    elPillFill.style.width = pct.toFixed(2) + '%';
+
+    elSeekPill.classList.add('visible');
+    seekHideTimer = setTimeout(function () {
+      elSeekPill.classList.remove('visible');
+      seekDeltaAccum = 0;
+    }, 1800);
+  }
+
+  function requestSeek(direction) {
+    var dur = getDurationSec();
+    var now = Date.now();
+    if (now - seekLastPressMs < 900) {
+      seekStreakCount++;
+    } else {
+      seekStreakCount = 1;
+      seekDeltaAccum = 0;
+    }
+    seekLastPressMs = now;
+
+    var baseStep = cfg.seekStep || 10;
+    var step = baseStep;
+    if (seekStreakCount >= 8) step = Math.max(60, baseStep * 4);
+    else if (seekStreakCount >= 4) step = Math.max(30, baseStep * 2);
+
+    var delta = direction * step;
+    var baseTime = (seekPendingTarget !== null) ? seekPendingTarget : getCurrentTimeSec();
+    var nextTime = baseTime + delta;
+    if (nextTime < 0) nextTime = 0;
+    if (isFinite(dur) && dur > 0 && nextTime > dur - 1) nextTime = Math.max(0, dur - 1);
+
+    seekDeltaAccum += (nextTime - baseTime);
+    seekPendingTarget = nextTime;
+
+    showSeekPill(nextTime, dur, seekDeltaAccum);
+
+    clearTimeout(seekCommitTimer);
+    seekCommitTimer = setTimeout(function () {
+      if (seekPendingTarget !== null) {
+        seekToSec(seekPendingTarget);
+        seekPendingTarget = null;
+      }
+    }, 240);
+  }
+
+  function togglePlayPauseClean() {
+    // Strictly clean frame: never show any overlay or bar on pause/resume
+    if (isOipfEngine() && oipfObj) {
+      try {
+        if (isPausedState()) {
+          oipfObj.play(1);
+        } else {
+          oipfObj.play(0);
+          if (currentItem) saveVideoPos(currentItem, getCurrentTimeSec(), getDurationSec());
+        }
+      } catch (e) {}
+      return;
+    }
+    if (videoEl.paused) {
+      var p = videoEl.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } else {
+      videoEl.pause();
+      if (currentItem) saveVideoPos(currentItem, videoEl.currentTime, videoEl.duration);
+    }
+  }
+
+  function oipfComponentName(comp, fallbackPrefix, idx) {
+    var parts = [];
+    try {
+      if (comp.label) parts.push(String(comp.label));
+      if (comp.language && parts.indexOf(String(comp.language)) === -1) parts.push(String(comp.language).toUpperCase());
+      if (comp.encoding) parts.push(String(comp.encoding));
+      if (comp.audioChannels) parts.push(comp.audioChannels + 'ch');
+    } catch (e) {}
+    return parts.length ? parts.join(' · ') : (fallbackPrefix + ' ' + (idx + 1));
+  }
+
+  function getAudioTracksList() {
+    var out = [];
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var typeA = (typeof oipfObj.COMPONENT_TYPE_AUDIO === 'number') ? oipfObj.COMPONENT_TYPE_AUDIO : 1;
+        var comps = typeof oipfObj.getComponents === 'function' ? oipfObj.getComponents(typeA) : null;
+        var active = typeof oipfObj.getCurrentActiveComponents === 'function' ? oipfObj.getCurrentActiveComponents(typeA) : null;
+        var activeComp = (active && active.length) ? active[0] : null;
+        if (comps && comps.length) {
+          for (var k = 0; k < comps.length; k++) {
+            var c = comps[k];
+            var isAct = false;
+            if (activeComp) {
+              isAct = (c === activeComp) ||
+                      (c.componentTag !== undefined && c.componentTag === activeComp.componentTag) ||
+                      (c.pid !== undefined && c.pid === activeComp.pid && c.pid !== 0);
+            }
+            out.push({
+              index: k,
+              id: String(c.pid || c.componentTag || k),
+              name: oipfComponentName(c, 'Доріжка', k),
+              lang: c.language || '',
+              enabled: isAct,
+              comp: c
+            });
+          }
+        }
+      } catch (eO) {
+        addOipfLog('getComponents(A) ERR: ' + String(eO));
+      }
+      return out;
+    }
+    try {
+      var list = videoEl.audioTracks;
+      if (list && list.length) {
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i];
+          var parts = [];
+          if (t.label) parts.push(t.label);
+          if (t.language && parts.indexOf(t.language) === -1) parts.push(t.language.toUpperCase());
+          var name = parts.length ? parts.join(' · ') : ('Доріжка ' + (i + 1));
+          out.push({
+            index: i,
+            id: t.id || String(i),
+            name: name,
+            lang: t.language || '',
+            enabled: !!t.enabled
+          });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function selectAudioTrack(targetIdx) {
+    if (audioSwitchLock) return;
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var oList = getAudioTracksList();
+        if (!oList.length || targetIdx < 0 || targetIdx >= oList.length) {
+          showToast('OIPF: аудіодоріжки недоступні');
+          return;
+        }
+        audioSwitchLock = true;
+        setTimeout(function () { audioSwitchLock = false; }, 500);
+        oipfObj.selectComponent(oList[targetIdx].comp);
+        lastAudioSwitchInfo = 'OIPF idx=' + targetIdx + ' (' + oList[targetIdx].name + ')';
+        showToast('Аудіо ' + (targetIdx + 1) + '/' + oList.length + ': ' + oList[targetIdx].name);
+        refreshDiagIfVisible();
+      } catch (eO) {
+        audioSwitchLock = false;
+        lastAudioSwitchInfo = 'OIPF ERR: ' + String(eO);
+        showToast('OIPF помилка аудіо');
+      }
+      return;
+    }
+    try {
+      var list = videoEl.audioTracks;
+      if (!list || !list.length || targetIdx < 0 || targetIdx >= list.length) {
+        showToast('Аудіодоріжки недоступні');
+        return;
+      }
+      if (list[targetIdx].enabled) {
+        showToast('Аудіо: ' + getAudioTracksList()[targetIdx].name);
+        return;
+      }
+
+      audioSwitchLock = true;
+      setTimeout(function () { audioSwitchLock = false; }, 650);
+
+      // Enable target FIRST before disabling others (avoids 0-track state on OMI/MStar demuxer)
+      list[targetIdx].enabled = true;
+      for (var i = 0; i < list.length; i++) {
+        if (i !== targetIdx && list[i].enabled) {
+          list[i].enabled = false;
+        }
+      }
+
+      var tracks = getAudioTracksList();
+      var label = tracks[targetIdx] ? tracks[targetIdx].name : ('#' + (targetIdx + 1));
+      lastAudioSwitchInfo = 'idx=' + targetIdx + ' (' + label + ') @ ' + fmtTime(videoEl.currentTime);
+      showToast('Аудіо ' + (targetIdx + 1) + '/' + list.length + ': ' + label);
+      refreshDiagIfVisible();
+    } catch (e) {
+      audioSwitchLock = false;
+      lastAudioSwitchInfo = 'ERR: ' + String(e);
+      showToast('Помилка перемикання аудіо');
+    }
+  }
+
+  function cycleAudioTrack() {
+    var list = getAudioTracksList();
+    if (list.length <= 1) {
+      showToast(list.length === 1 ? ('Аудіо: ' + list[0].name + ' (єдина)') : 'Аудіодоріжки не виявлено');
+      return;
+    }
+    var cur = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].enabled) { cur = i; break; }
+    }
+    selectAudioTrack((cur + 1) % list.length);
+  }
+
+  function getTextTracksList() {
+    var out = [];
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var typeS = (typeof oipfObj.COMPONENT_TYPE_SUBTITLE === 'number') ? oipfObj.COMPONENT_TYPE_SUBTITLE : 2;
+        var comps = typeof oipfObj.getComponents === 'function' ? oipfObj.getComponents(typeS) : null;
+        var active = typeof oipfObj.getCurrentActiveComponents === 'function' ? oipfObj.getCurrentActiveComponents(typeS) : null;
+        var activeComp = (active && active.length) ? active[0] : null;
+        if (comps && comps.length) {
+          for (var k = 0; k < comps.length; k++) {
+            var c = comps[k];
+            var isAct = false;
+            if (activeComp) {
+              isAct = (c === activeComp) ||
+                      (c.componentTag !== undefined && c.componentTag === activeComp.componentTag) ||
+                      (c.pid !== undefined && c.pid === activeComp.pid && c.pid !== 0);
+            }
+            out.push({
+              index: k,
+              name: oipfComponentName(c, 'Субтитри', k),
+              lang: c.language || '',
+              kind: 'oipf',
+              mode: isAct ? 'showing' : 'disabled',
+              active: isAct,
+              comp: c
+            });
+          }
+        }
+      } catch (eO) {}
+      return out;
+    }
+    try {
+      var list = videoEl.textTracks;
+      if (list && list.length) {
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i];
+          var parts = [];
+          if (t.label) parts.push(t.label);
+          if (t.language && parts.indexOf(t.language) === -1) parts.push(t.language.toUpperCase());
+          var name = parts.length ? parts.join(' · ') : ('Субтитри ' + (i + 1));
+          out.push({
+            index: i,
+            name: name,
+            lang: t.language || '',
+            kind: t.kind || '',
+            mode: t.mode || 'disabled',
+            active: t.mode === 'showing'
+          });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function selectTextTrack(targetIdx) {
+    // targetIdx = -1 disables all subtitles
+    if (isOipfEngine() && oipfObj) {
+      try {
+        var oList = getTextTracksList();
+        if (!oList.length) {
+          showToast('OIPF: субтитрів не виявлено');
+          return;
+        }
+        if (targetIdx < 0) {
+          for (var k = 0; k < oList.length; k++) {
+            if (oList[k].active && typeof oipfObj.unselectComponent === 'function') {
+              oipfObj.unselectComponent(oList[k].comp);
+            }
+          }
+          showToast('Субтитри: Вимкнено');
+        } else if (oList[targetIdx]) {
+          oipfObj.selectComponent(oList[targetIdx].comp);
+          showToast('Субтитри: ' + oList[targetIdx].name);
+        }
+        refreshDiagIfVisible();
+      } catch (eO) {
+        showToast('OIPF помилка субтитрів');
+      }
+      return;
+    }
+    try {
+      var list = videoEl.textTracks;
+      if (!list || !list.length) {
+        showToast('Субтитрів не виявлено');
+        return;
+      }
+      for (var i = 0; i < list.length; i++) {
+        list[i].mode = (i === targetIdx) ? 'showing' : 'disabled';
+      }
+      if (targetIdx < 0) {
+        showToast('Субтитри: Вимкнено');
+      } else {
+        var tracks = getTextTracksList();
+        var label = tracks[targetIdx] ? tracks[targetIdx].name : ('#' + (targetIdx + 1));
+        showToast('Субтитри: ' + label);
+      }
+      refreshDiagIfVisible();
+    } catch (e) {
+      showToast('Помилка перемикання субтитрів');
+    }
+  }
+
+  function cycleTextTrack() {
+    var list = getTextTracksList();
+    if (!list.length) {
+      showToast('Субтитрів у файлі не виявлено');
+      return;
+    }
+    var cur = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].active) { cur = i; break; }
+    }
+    var next = cur + 1;
+    if (next >= list.length) next = -1;
+    selectTextTrack(next);
+  }
+
+  function toggleAspect() {
+    aspectCover = !aspectCover;
+    if (aspectCover) videoEl.classList.add('cover-mode');
+    else videoEl.classList.remove('cover-mode');
+    showToast('Масштаб: ' + (aspectCover ? 'Заповнити' : 'Вмістити'));
+  }
+
+  function toggleDiag() {
+    diagVisible = !diagVisible;
+    if (diagVisible) {
+      elDiagBox.classList.remove('hidden');
+      renderDiag();
+      clearInterval(diagTimer);
+      diagTimer = setInterval(renderDiag, 1000);
+    } else {
+      elDiagBox.classList.add('hidden');
+      clearInterval(diagTimer);
+      diagTimer = null;
+    }
+  }
+
+  function refreshDiagIfVisible() {
+    if (diagVisible) renderDiag();
+  }
+
+  function renderDiag() {
+    var lines = [];
+    lines.push('=== DLNA PLAYER DIAGNOSTICS ===');
+    lines.push('Mode   : ' + engineLabel(cfg.engine));
+    lines.push('File   : ' + (currentItem ? currentItem.title : '-'));
+    lines.push('MIME   : ' + (currentItem ? (currentItem.mime || '-') : '-'));
+    if (isOipfEngine()) {
+      var pst = oipfObj ? (function () { try { return oipfObj.playState; } catch (e) { return 'err'; } })() : 'null';
+      var perr = oipfObj ? (function () { try { return oipfObj.error; } catch (e) { return 'err'; } })() : '-';
+      lines.push('OIPF   : playState=' + pst + ' error=' + perr);
+      lines.push('Time   : ' + fmtTime(getCurrentTimeSec()) + ' / ' + fmtTime(getDurationSec()));
+      if (oipfLog.length) {
+        lines.push('OIPF Log:');
+        for (var l = 0; l < oipfLog.length; l++) lines.push('  ' + oipfLog[l]);
+      }
+    } else {
+      lines.push('Video  : ' + (videoEl.videoWidth || 0) + 'x' + (videoEl.videoHeight || 0) +
+                 ' | ready=' + videoEl.readyState + ' net=' + videoEl.networkState +
+                 (videoEl.paused ? ' [PAUSED]' : ' [PLAYING]'));
+      lines.push('Time   : ' + fmtTime(videoEl.currentTime) + ' / ' + fmtTime(videoEl.duration));
+      lines.push('Error  : ' + (videoEl.error ? ('code=' + videoEl.error.code + ' ' + (videoEl.error.message || '')) : 'none'));
+    }
+
+    var at = getAudioTracksList();
+    lines.push('AudioTracks (' + at.length + '):');
+    for (var i = 0; i < at.length; i++) {
+      lines.push('  [' + i + '] ' + (at[i].enabled ? '* ' : '  ') + at[i].name + ' (id=' + at[i].id + ', lang=' + at[i].lang + ')');
+    }
+    if (lastAudioSwitchInfo) lines.push('LastAudioSwitch: ' + lastAudioSwitchInfo);
+
+    var tt = getTextTracksList();
+    lines.push('TextTracks (' + tt.length + '):');
+    for (var j = 0; j < tt.length; j++) {
+      var cueLen = isOipfEngine() ? 'oipf' : '?';
+      if (!isOipfEngine()) {
+        try {
+          var rawT = videoEl.textTracks[j];
+          cueLen = rawT.cues ? String(rawT.cues.length) : 'null';
+        } catch (eC) {}
+      }
+      lines.push('  [' + j + '] ' + (tt[j].active ? '* ' : '  ') + tt[j].name + ' (mode=' + tt[j].mode + ', kind=' + tt[j].kind + ', cues=' + cueLen + ')');
+    }
+
+    lines.push('UA     : ' + navigator.userAgent);
+    elDiagBox.textContent = lines.join('\n');
+  }
+
+  function clearNextUp() {
+    clearInterval(nextUpTimer);
+    nextUpTimer = null;
+    elNextUpBox.classList.add('hidden');
+    if (playerSub === 'nextup') playerSub = 'clean';
+  }
+
+  function startNextUpCountdown() {
+    if (!cfg.autoNext || playIdx + 1 >= playlist.length) return;
+    clearNextUp();
+    playerSub = 'nextup';
+    nextUpLeft = 5;
+    var nextItem = playlist[playIdx + 1];
+    elNuTitle.textContent = nextItem.title;
+    elNuLabel.textContent = 'Далі через ' + nextUpLeft + ' с';
+    elNextUpBox.classList.remove('hidden');
+
+    nextUpTimer = setInterval(function () {
+      nextUpLeft--;
+      if (nextUpLeft <= 0) {
+        clearNextUp();
+        loadVideoAt(playIdx + 1, false);
+      } else {
+        elNuLabel.textContent = 'Далі через ' + nextUpLeft + ' с';
+      }
+    }, 1000);
+  }
+
+  function loadVideoAt(idx, allowResume) {
+    if (idx < 0 || idx >= playlist.length) return;
+    clearNextUp();
+    closePlayerMenu();
+    elPlayerErrorBox.classList.add('hidden');
+    playerSub = 'clean';
+
+    playIdx = idx;
+    currentItem = playlist[idx];
+    seekPendingTarget = null;
+    seekDeltaAccum = 0;
+    lastAudioSwitchInfo = '';
+
+    elBufferDot.classList.remove('hidden');
+    elSeekPill.classList.remove('visible');
+
+    var resumeSec = 0;
+    if (allowResume) {
+      var sp = getSavedPos(currentItem);
+      if (sp && !sp.done && sp.time >= 10) {
+        resumeSec = sp.time;
+      }
+    }
+
+    try {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+    } catch (e) {}
+    destroyOipf();
+
+    if (isOipfEngine()) {
+      startOipf(currentItem, resumeSec);
+      return;
+    }
+
+    elOipfHost.classList.add('hidden');
+    videoEl.classList.remove('hidden');
+    videoEl.src = currentItem.origUrl;
+    videoEl.load();
+
+    var appliedResume = false;
+    function onMeta() {
+      if (!appliedResume && resumeSec > 0) {
+        appliedResume = true;
+        if (!isFinite(videoEl.duration) || resumeSec < videoEl.duration - 10) {
+          try { videoEl.currentTime = resumeSec; } catch (e) {}
+          showToast('Продовжено з ' + fmtTime(resumeSec), 2000);
+        }
+      }
+      refreshDiagIfVisible();
+      if (playerSub === 'menu') renderPlayerMenu();
+    }
+
+    videoEl.onloadedmetadata = onMeta;
+    var p = videoEl.play();
+    if (p && typeof p.catch === 'function') p.catch(function () {});
+  }
+
+  function startPlayer(videos, idx) {
+    playlist = videos.slice();
+    appMode = 'player';
+    playerSub = 'clean';
+    elBrowserView.classList.add('hidden');
+    elPlayerView.classList.remove('hidden');
+
+    clearInterval(saveTimer);
+    saveTimer = setInterval(function () {
+      if (appMode === 'player' && currentItem && !isPausedState()) {
+        var t = getCurrentTimeSec();
+        if (t > 5) saveVideoPos(currentItem, t, getDurationSec());
+      }
+    }, 5000);
+
+    loadVideoAt(idx, true);
+  }
+
+  function stopPlayer() {
+    clearNextUp();
+    closePlayerMenu();
+    clearInterval(saveTimer);
+    saveTimer = null;
+    clearInterval(diagTimer);
+    diagTimer = null;
+    diagVisible = false;
+    elDiagBox.classList.add('hidden');
+    elPlayerErrorBox.classList.add('hidden');
+    elBufferDot.classList.add('hidden');
+    elSeekPill.classList.remove('visible');
+    elToastPill.classList.remove('visible');
+
+    if (currentItem) {
+      saveVideoPos(currentItem, getCurrentTimeSec(), getDurationSec());
+    }
+
+    destroyOipf();
+    try {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+    } catch (e) {}
+
+    appMode = 'browser';
+    elPlayerView.classList.add('hidden');
+    elBrowserView.classList.remove('hidden');
+    renderBrowserList(); // refresh watched progress bars
+  }
+
+  /* Video element events */
+  videoEl.addEventListener('playing', function () {
+    elBufferDot.classList.add('hidden');
+    elPlayerErrorBox.classList.add('hidden');
+    if (playerSub === 'error') playerSub = 'clean';
+    refreshDiagIfVisible();
+  });
+
+  videoEl.addEventListener('waiting', function () {
+    if (appMode === 'player' && !videoEl.paused) {
+      elBufferDot.classList.remove('hidden');
+    }
+  });
+
+  videoEl.addEventListener('canplay', function () {
+    elBufferDot.classList.add('hidden');
+    refreshDiagIfVisible();
+  });
+
+  videoEl.addEventListener('ended', function () {
+    if (currentItem) saveVideoPos(currentItem, videoEl.duration || videoEl.currentTime, videoEl.duration);
+    if (cfg.autoNext && playIdx + 1 < playlist.length) {
+      startNextUpCountdown();
+    } else {
+      showToast('Відтворення завершено', 2500);
+    }
+  });
+
+  videoEl.addEventListener('error', function () {
+    if (appMode !== 'player') return;
+    elBufferDot.classList.add('hidden');
+    var code = videoEl.error ? videoEl.error.code : 0;
+    var map = {
+      1: 'Завантаження перервано (MEDIA_ERR_ABORTED)',
+      2: 'Мережева помилка потоку (MEDIA_ERR_NETWORK)',
+      3: 'Помилка декодування (MEDIA_ERR_DECODE)',
+      4: 'Формат або джерело не підтримується (MEDIA_ERR_SRC_NOT_SUPPORTED)'
+    };
+    elPeMsg.textContent = (map[code] || ('Код помилки: ' + code)) + (videoEl.error && videoEl.error.message ? (' — ' + videoEl.error.message) : '');
+    playerSub = 'error';
+    elPlayerErrorBox.classList.remove('hidden');
+    refreshDiagIfVisible();
+  });
+
+  /* =========================================================
+   * PLAYER QUICK MENU (ON-DEMAND VIA ▲ / ▼)
+   * ========================================================= */
+  function openPlayerMenu(level) {
+    clearNextUp();
+    playerSub = 'menu';
+    menuLevel = level || 'main';
+    menuFocusIdx = 0;
+    elPlayerMenu.classList.remove('hidden');
+    renderPlayerMenu();
+  }
+
+  function closePlayerMenu() {
+    elPlayerMenu.classList.add('hidden');
+    if (playerSub === 'menu') playerSub = 'clean';
+  }
+
+  function buildPlayerMenuItems() {
+    var items = [];
+    var i;
+    if (menuLevel === 'main') {
+      var at = getAudioTracksList();
+      var activeA = 'Немає';
+      for (i = 0; i < at.length; i++) {
+        if (at[i].enabled) { activeA = at[i].name; break; }
+      }
+      if (at.length && activeA === 'Немає') activeA = at[0].name;
+
+      var tt = getTextTracksList();
+      var activeT = 'Вимкнено';
+      for (i = 0; i < tt.length; i++) {
+        if (tt[i].active) { activeT = tt[i].name; break; }
+      }
+
+      items.push({ id: 'audio', label: 'Аудіодоріжка (' + at.length + ')', val: activeA });
+      items.push({ id: 'subs', label: 'Субтитри (' + tt.length + ')', val: activeT });
+      if (playlist.length > 1) {
+        items.push({ id: 'playlist', label: 'Плейлист (' + (playIdx + 1) + '/' + playlist.length + ')', val: 'Список' });
+      }
+      items.push({ id: 'aspect', label: 'Масштаб екрану', val: aspectCover ? 'Заповнити' : 'Вмістити' });
+      items.push({ id: 'engine', label: 'Движок плеєра', val: cfg.engine === 'oipf' ? 'OIPF' : 'HTML5' });
+      items.push({ id: 'restart', label: 'Почати спочатку', val: '00:00' });
+      items.push({ id: 'diag', label: 'Діагностика треків', val: diagVisible ? 'Увімк' : 'Вимк' });
+      items.push({ id: 'exit', label: 'Вийти до списку', val: '' });
+    } else if (menuLevel === 'audio') {
+      var aList = getAudioTracksList();
+      if (!aList.length) {
+        items.push({ id: 'back', label: 'Аудіодоріжки не знайдено (Назад)', val: '' });
+      } else {
+        for (i = 0; i < aList.length; i++) {
+          items.push({
+            id: 'set_audio',
+            trackIdx: aList[i].index,
+            label: (i + 1) + '. ' + aList[i].name,
+            val: aList[i].enabled ? 'Активна' : '',
+            active: aList[i].enabled
+          });
+        }
+      }
+    } else if (menuLevel === 'subs') {
+      var tList = getTextTracksList();
+      var anyActive = false;
+      for (i = 0; i < tList.length; i++) if (tList[i].active) anyActive = true;
+      items.push({
+        id: 'set_sub',
+        trackIdx: -1,
+        label: 'Вимкнено',
+        val: !anyActive ? 'Активно' : '',
+        active: !anyActive
+      });
+      for (i = 0; i < tList.length; i++) {
+        items.push({
+          id: 'set_sub',
+          trackIdx: tList[i].index,
+          label: (i + 1) + '. ' + tList[i].name,
+          val: tList[i].active ? 'Активні' : '',
+          active: tList[i].active
+        });
+      }
+    } else if (menuLevel === 'playlist') {
+      for (i = 0; i < playlist.length; i++) {
+        items.push({
+          id: 'play_idx',
+          vIdx: i,
+          label: (i + 1) + '. ' + playlist[i].title,
+          val: (i === playIdx) ? 'Зараз' : '',
+          active: (i === playIdx)
+        });
+      }
+    }
+    return items;
+  }
+
+  function renderPlayerMenu() {
+    elPmTitle.textContent = currentItem ? currentItem.title : 'Плеєр';
+    var dur = getDurationSec();
+    var durTxt = isFinite(dur) ? fmtTime(dur) : '--:--';
+    elPmSub.textContent = fmtTime(getCurrentTimeSec()) + ' / ' + durTxt + (isPausedState() ? ' · Пауза' : '') + ' · ' + (cfg.engine === 'oipf' ? 'OIPF' : 'HTML5');
+
+    menuItems = buildPlayerMenuItems();
+    if (menuFocusIdx >= menuItems.length) menuFocusIdx = Math.max(0, menuItems.length - 1);
+
+    var html = '';
+    for (var i = 0; i < menuItems.length; i++) {
+      var it = menuItems[i];
+      var cls = 'pm-item';
+      if (i === menuFocusIdx) cls += ' focused';
+      if (it.active) cls += ' active-opt';
+      html +=
+        '<div class="' + cls + '" data-pm="' + i + '">' +
+          '<div class="pm-item-label">' + escHtml(it.label) + '</div>' +
+          (it.val ? ('<div class="pm-item-val">' + escHtml(it.val) + '</div>') : '') +
+        '</div>';
+    }
+    elPmList.innerHTML = html;
+    elPmFoot.textContent = menuLevel === 'main'
+      ? '▲ ▼ вибір • OK відкрити • Back закрити'
+      : '▲ ▼ вибір • OK застосувати • Back назад';
+
+    var focEl = elPmList.querySelector('.pm-item.focused');
+    if (focEl && focEl.scrollIntoView) {
+      try { focEl.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+  }
+
+  function activatePlayerMenuItem(idx) {
+    var it = menuItems[idx];
+    if (!it) return;
+    if (it.id === 'audio') {
+      menuLevel = 'audio';
+      menuFocusIdx = 0;
+      renderPlayerMenu();
+    } else if (it.id === 'subs') {
+      menuLevel = 'subs';
+      menuFocusIdx = 0;
+      renderPlayerMenu();
+    } else if (it.id === 'playlist') {
+      menuLevel = 'playlist';
+      menuFocusIdx = playIdx >= 0 ? playIdx : 0;
+      renderPlayerMenu();
+    } else if (it.id === 'aspect') {
+      toggleAspect();
+      renderPlayerMenu();
+    } else if (it.id === 'engine') {
+      if (currentItem) saveVideoPos(currentItem, getCurrentTimeSec(), getDurationSec());
+      cfg.engine = (cfg.engine === 'oipf') ? 'html5' : 'oipf';
+      saveCfg(cfg);
+      showToast('Движок: ' + engineLabel(cfg.engine), 2400);
+      loadVideoAt(playIdx, true);
+    } else if (it.id === 'restart') {
+      seekToSec(0);
+      closePlayerMenu();
+      showToast('З початку', 1500);
+    } else if (it.id === 'diag') {
+      toggleDiag();
+      renderPlayerMenu();
+    } else if (it.id === 'exit') {
+      stopPlayer();
+    } else if (it.id === 'back') {
+      menuLevel = 'main';
+      menuFocusIdx = 0;
+      renderPlayerMenu();
+    } else if (it.id === 'set_audio') {
+      selectAudioTrack(it.trackIdx);
+      closePlayerMenu();
+    } else if (it.id === 'set_sub') {
+      selectTextTrack(it.trackIdx);
+      closePlayerMenu();
+    } else if (it.id === 'play_idx') {
+      loadVideoAt(it.vIdx, true);
+    }
+  }
+
+  /* =========================================================
+   * SETTINGS MODAL & VIDAA LAUNCHER INSTALLER
+   * ========================================================= */
+  function canInstallToVidaa() {
+    return !!(window.Hisense && window.Hisense.File &&
+              typeof window.Hisense.File.read === 'function' &&
+              typeof window.Hisense.File.write === 'function');
+  }
+
+  function openSettings() {
+    appMode = 'settings';
+    elInpHost.value = cfg.host;
+    elInpUuid.value = cfg.uuid;
+    setTempStep = cfg.seekStep || 10;
+    setTempAuto = !!cfg.autoNext;
+    setTempEngine = cfg.engine === 'oipf' ? 'oipf' : 'html5';
+    elValStep.textContent = setTempStep + ' с';
+    elValAuto.textContent = setTempAuto ? 'Увімк' : 'Вимк';
+    elValEngine.textContent = engineLabel(setTempEngine);
+    elSettingsMsg.textContent = '';
+
+    var showInst = canInstallToVidaa();
+    if (showInst) elBtnInstall.classList.remove('hidden');
+    else elBtnInstall.classList.add('hidden');
+
+    setItems = [
+      { id: 'host', el: document.getElementById('setRowHost'), input: elInpHost },
+      { id: 'uuid', el: document.getElementById('setRowUuid'), input: elInpUuid },
+      { id: 'step', el: document.getElementById('setRowStep') },
+      { id: 'auto', el: document.getElementById('setRowAuto') },
+      { id: 'engine', el: document.getElementById('setRowEngine') },
+      { id: 'test', el: document.getElementById('btnSetTest') },
+      { id: 'save', el: document.getElementById('btnSetSave') }
+    ];
+    if (showInst) setItems.push({ id: 'install', el: elBtnInstall });
+    setItems.push({ id: 'close', el: document.getElementById('btnSetClose') });
+
+    setFocusIdx = 0;
+    elSettingsModal.classList.remove('hidden');
+    renderSettingsFocus();
+  }
+
+  function closeSettings() {
+    try { elInpHost.blur(); elInpUuid.blur(); } catch (e) {}
+    elSettingsModal.classList.add('hidden');
+    appMode = 'browser';
+  }
+
+  function renderSettingsFocus() {
+    for (var i = 0; i < setItems.length; i++) {
+      if (i === setFocusIdx) setItems[i].el.classList.add('focused');
+      else setItems[i].el.classList.remove('focused');
+    }
+  }
+
+  function installToVidaaLauncher() {
+    try {
+      var raw = window.Hisense.File.read('launcher/Appinfo.json', 1);
+      if (typeof raw !== 'string' || raw.charAt(0) !== '{') {
+        elSettingsMsg.textContent = 'Помилка читання Appinfo.json';
+        return;
+      }
+      var doc = JSON.parse(raw);
+      if (!doc || !Array.isArray(doc.AppInfo)) {
+        elSettingsMsg.textContent = 'Невірний формат Appinfo.json';
+        return;
+      }
+
+      if (typeof window.Hisense.File.exists === 'function' && window.Hisense.File.exists('launcher/Appinfo.json.bak', 1) !== true) {
+        window.Hisense.File.write('launcher/Appinfo.json.bak', raw, 1);
+      }
+
+      var appUrl = location.href.split('#')[0];
+      var baseDir = appUrl.replace(/[^/]*$/, '');
+      var iconUrl = baseDir + 'player-tile.png?v=1';
+      var found = false;
+
+      for (var i = 0; i < doc.AppInfo.length; i++) {
+        var it = doc.AppInfo[i];
+        if (!it) continue;
+        if (it.AppId === 'dlnaplayer' || it.Id === 'dlnaplayer' || it.AppName === 'DLNA Player') {
+          found = true;
+          it.AppId = 'dlnaplayer';
+          it.Id = 'dlnaplayer';
+          it.URL = appUrl;
+          it.StartCommand = appUrl;
+          it.Thumb = iconUrl;
+          it.Icon_96 = iconUrl;
+          it.Image = iconUrl;
+          it.IconURL = iconUrl;
+          it.AppName = 'DLNA Player';
+          it.Title = 'DLNA Player';
+          it.Type = 'Browser';
+          it.StoreType = 'custom';
+          break;
+        }
+      }
+
+      if (!found) {
+        doc.AppInfo.push({
+          AppId: 'dlnaplayer',
+          Id: 'dlnaplayer',
+          Thumb: iconUrl,
+          Icon_96: iconUrl,
+          Image: iconUrl,
+          URL: appUrl,
+          AppName: 'DLNA Player',
+          Title: 'DLNA Player',
+          IconURL: iconUrl,
+          StartCommand: appUrl,
+          Type: 'Browser',
+          InstallTime: '2026-12-4',
+          RunTimes: 0,
+          StoreType: 'custom',
+          PreInstall: false
+        });
+      }
+
+      var wr = window.Hisense.File.write('launcher/Appinfo.json', JSON.stringify(doc), 1);
+      elSettingsMsg.textContent = 'Додано в «Мої застосунки» (write=' + wr + '). Перезавантажте ТВ або лаунчер.';
+    } catch (e) {
+      elSettingsMsg.textContent = 'Помилка встановлення: ' + String(e);
+    }
+  }
+
+  function activateSettingsItem() {
+    var it = setItems[setFocusIdx];
+    if (!it) return;
+    if (it.input) {
+      it.input.focus();
+      return;
+    }
+    if (it.id === 'step') {
+      var steps = [10, 15, 30];
+      var pos = steps.indexOf(setTempStep);
+      setTempStep = steps[(pos + 1) % steps.length];
+      elValStep.textContent = setTempStep + ' с';
+    } else if (it.id === 'auto') {
+      setTempAuto = !setTempAuto;
+      elValAuto.textContent = setTempAuto ? 'Увімк' : 'Вимк';
+    } else if (it.id === 'engine') {
+      setTempEngine = (setTempEngine === 'oipf') ? 'html5' : 'oipf';
+      elValEngine.textContent = engineLabel(setTempEngine);
+    } else if (it.id === 'test') {
+      cfg.host = normHost(elInpHost.value);
+      cfg.uuid = normUuid(elInpUuid.value);
+      cfg.controlUrl = '';
+      elSettingsMsg.textContent = 'Перевіряю ' + cfg.host + ' (GM=' + (hasGmXhr() ? 'є' : 'немає') + ')...';
+      discoverControlUrl(function (info) {
+        soapBrowse('15', 0, 10, function (res) {
+          elSettingsMsg.textContent = 'OK! ' + info.name + ' · Папок: ' + res.containers.length;
+        }, function (err) {
+          elSettingsMsg.textContent = 'Опис OK, але Browse помилка: ' + err;
+        });
+      }, function (err) {
+        elSettingsMsg.textContent = 'Помилка: ' + err;
+      });
+    } else if (it.id === 'save') {
+      cfg.host = normHost(elInpHost.value);
+      cfg.uuid = normUuid(elInpUuid.value);
+      cfg.controlUrl = '';
+      cfg.seekStep = setTempStep;
+      cfg.autoNext = setTempAuto;
+      cfg.engine = setTempEngine;
+      saveCfg(cfg);
+      closeSettings();
+      renderNavTabs();
+      loadCurrentFolder(0, false);
+    } else if (it.id === 'install') {
+      installToVidaaLauncher();
+    } else if (it.id === 'close') {
+      closeSettings();
+    }
+  }
+
+  /* =========================================================
+   * REMOTE CONTROL / KEYBOARD HANDLER
+   * ========================================================= */
+  function isKey(e, codes, names, vkName) {
+    var kc = e.keyCode || e.which || 0;
+    var k = e.key || '';
+    if (codes && codes.indexOf(kc) !== -1) return true;
+    if (names && names.indexOf(k) !== -1) return true;
+    if (vkName && typeof window[vkName] !== 'undefined' && kc === window[vkName]) return true;
+    return false;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var activeTag = document.activeElement ? document.activeElement.tagName : '';
+    var inInput = (activeTag === 'INPUT' || activeTag === 'TEXTAREA');
+
+    var kLeft = isKey(e, [37], ['ArrowLeft'], 'VK_LEFT');
+    var kUp = isKey(e, [38], ['ArrowUp'], 'VK_UP');
+    var kRight = isKey(e, [39], ['ArrowRight'], 'VK_RIGHT');
+    var kDown = isKey(e, [40], ['ArrowDown'], 'VK_DOWN');
+    var kOk = isKey(e, [13], ['Enter'], 'VK_ENTER');
+    var kBack = isKey(e, [8, 27, 461, 10009], ['Escape', 'Backspace', 'BrowserBack'], 'VK_BACK');
+
+    var kPlayPause = isKey(e, [179, 402, 10252, 32], ['MediaPlayPause', ' '], null);
+    var kPlay = isKey(e, [415], ['MediaPlay'], 'VK_PLAY');
+    var kPause = isKey(e, [19], ['MediaPause'], 'VK_PAUSE');
+    var kStop = isKey(e, [413], ['MediaStop'], 'VK_STOP');
+    var kRw = isKey(e, [412], ['MediaRewind'], 'VK_REWIND');
+    var kFf = isKey(e, [417], ['MediaFastForward'], 'VK_FAST_FWD');
+    var kRed = isKey(e, [403], [], 'VK_RED');
+    var kGreen = isKey(e, [404, 460], [], 'VK_GREEN');
+    var kYellow = isKey(e, [405], [], 'VK_YELLOW');
+    var kBlue = isKey(e, [406, 457], [], 'VK_BLUE');
+    var kChUp = isKey(e, [427, 33], ['PageUp'], 'VK_PAGE_UP');
+    var kChDown = isKey(e, [428, 34], ['PageDown'], 'VK_PAGE_DOWN');
+
+    /* --- SETTINGS MODE --- */
+    if (appMode === 'settings') {
+      if (inInput) {
+        if (kUp || kDown || (e.keyCode === 27 || e.keyCode === 461 || e.keyCode === 10009)) {
+          e.preventDefault();
+          document.activeElement.blur();
+          if (kUp) { setFocusIdx = (setFocusIdx - 1 + setItems.length) % setItems.length; renderSettingsFocus(); }
+          else if (kDown) { setFocusIdx = (setFocusIdx + 1) % setItems.length; renderSettingsFocus(); }
+        }
+        return;
+      }
+      if (kUp) {
+        e.preventDefault();
+        setFocusIdx = (setFocusIdx - 1 + setItems.length) % setItems.length;
+        renderSettingsFocus();
+      } else if (kDown) {
+        e.preventDefault();
+        setFocusIdx = (setFocusIdx + 1) % setItems.length;
+        renderSettingsFocus();
+      } else if (kLeft) {
+        e.preventDefault();
+        setFocusIdx = (setFocusIdx - 1 + setItems.length) % setItems.length;
+        renderSettingsFocus();
+      } else if (kRight) {
+        e.preventDefault();
+        setFocusIdx = (setFocusIdx + 1) % setItems.length;
+        renderSettingsFocus();
+      } else if (kOk) {
+        e.preventDefault();
+        activateSettingsItem();
+      } else if (kBack) {
+        e.preventDefault();
+        closeSettings();
+      }
+      return;
+    }
+
+    /* --- PLAYER MODE --- */
+    if (appMode === 'player') {
+      if (playerSub === 'error') {
+        if (kOk) {
+          e.preventDefault();
+          loadVideoAt(playIdx, true);
+        } else if (kYellow || kUp || kDown) {
+          e.preventDefault();
+          cfg.engine = (cfg.engine === 'oipf') ? 'html5' : 'oipf';
+          saveCfg(cfg);
+          showToast('Движок: ' + engineLabel(cfg.engine), 2200);
+          loadVideoAt(playIdx, true);
+        } else if (kBlue) {
+          e.preventDefault();
+          toggleDiag();
+        } else if (kBack || kStop) {
+          e.preventDefault();
+          stopPlayer();
+        }
+        return;
+      }
+
+      if (playerSub === 'nextup') {
+        if (kOk) {
+          e.preventDefault();
+          clearNextUp();
+          loadVideoAt(playIdx + 1, false);
+        } else if (kBack || kStop) {
+          e.preventDefault();
+          clearNextUp();
+        }
+        return;
+      }
+
+      if (playerSub === 'menu') {
+        if (kUp) {
+          e.preventDefault();
+          menuFocusIdx = (menuFocusIdx - 1 + menuItems.length) % menuItems.length;
+          renderPlayerMenu();
+        } else if (kDown) {
+          e.preventDefault();
+          menuFocusIdx = (menuFocusIdx + 1) % menuItems.length;
+          renderPlayerMenu();
+        } else if (kOk) {
+          e.preventDefault();
+          activatePlayerMenuItem(menuFocusIdx);
+        } else if (kBack || kLeft) {
+          e.preventDefault();
+          if (menuLevel !== 'main') {
+            menuLevel = 'main';
+            menuFocusIdx = 0;
+            renderPlayerMenu();
+          } else {
+            closePlayerMenu();
+          }
+        }
+        return;
+      }
+
+      // Clean player mode
+      if (kOk || kPlayPause) {
+        e.preventDefault();
+        togglePlayPauseClean();
+      } else if (kPlay) {
+        e.preventDefault();
+        if (isPausedState()) togglePlayPauseClean();
+      } else if (kPause) {
+        e.preventDefault();
+        if (!isPausedState()) togglePlayPauseClean();
+      } else if (kLeft || kRw) {
+        e.preventDefault();
+        requestSeek(-1);
+      } else if (kRight || kFf) {
+        e.preventDefault();
+        requestSeek(1);
+      } else if (kUp || kDown) {
+        e.preventDefault();
+        openPlayerMenu('main');
+      } else if (kRed) {
+        e.preventDefault();
+        cycleAudioTrack();
+      } else if (kGreen) {
+        e.preventDefault();
+        cycleTextTrack();
+      } else if (kYellow) {
+        e.preventDefault();
+        toggleAspect();
+      } else if (kBlue) {
+        e.preventDefault();
+        toggleDiag();
+      } else if (kChUp) {
+        e.preventDefault();
+        if (playIdx + 1 < playlist.length) loadVideoAt(playIdx + 1, true);
+        else showToast('Це останній файл у папці', 1600);
+      } else if (kChDown) {
+        e.preventDefault();
+        if (playIdx > 0) loadVideoAt(playIdx - 1, true);
+        else showToast('Це перший файл у папці', 1600);
+      } else if (kBack || kStop) {
+        e.preventDefault();
+        if (diagVisible) {
+          toggleDiag();
+        } else {
+          stopPlayer();
+        }
+      }
+      return;
+    }
+
+    /* --- BROWSER MODE --- */
+    if (navZone === 'nav') {
+      if (kLeft) {
+        e.preventDefault();
+        navFocusIdx = (navFocusIdx - 1 + ROOT_TABS.length) % ROOT_TABS.length;
+        renderNavTabs();
+      } else if (kRight) {
+        e.preventDefault();
+        navFocusIdx = (navFocusIdx + 1) % ROOT_TABS.length;
+        renderNavTabs();
+      } else if (kDown) {
+        e.preventDefault();
+        if (currentRows.length) {
+          navZone = 'list';
+          updateBrowserFocusOnly();
+        }
+      } else if (kOk) {
+        e.preventDefault();
+        openRootTab(ROOT_TABS[navFocusIdx]);
+      } else if (kBack) {
+        e.preventDefault();
+        if (folderStack.length > 1) {
+          folderStack.pop();
+          loadCurrentFolder(0, false);
+        }
+      }
+    } else {
+      if (kUp) {
+        e.preventDefault();
+        if (listFocusIdx > 0) {
+          listFocusIdx--;
+          updateBrowserFocusOnly();
+        } else {
+          navZone = 'nav';
+          updateBrowserFocusOnly();
+        }
+      } else if (kDown) {
+        e.preventDefault();
+        if (listFocusIdx < currentRows.length - 1) {
+          listFocusIdx++;
+          updateBrowserFocusOnly();
+        }
+      } else if (kChUp) {
+        e.preventDefault();
+        listFocusIdx = Math.max(0, listFocusIdx - 8);
+        updateBrowserFocusOnly();
+      } else if (kChDown) {
+        e.preventDefault();
+        listFocusIdx = Math.min(currentRows.length - 1, listFocusIdx + 8);
+        updateBrowserFocusOnly();
+      } else if (kOk) {
+        e.preventDefault();
+        activateBrowserRow(listFocusIdx);
+      } else if (kBack) {
+        e.preventDefault();
+        if (folderStack.length > 1) {
+          folderStack.pop();
+          loadCurrentFolder(0, false);
+        }
+      }
+    }
+  }, true);
+
+  /* Mouse/pointer clicks for easy desktop testing */
+  elNavTabs.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== elNavTabs && !t.getAttribute('data-nav')) t = t.parentNode;
+    if (t && t.getAttribute && t.getAttribute('data-nav') !== null) {
+      var idx = parseInt(t.getAttribute('data-nav'), 10);
+      navZone = 'nav';
+      navFocusIdx = idx;
+      renderNavTabs();
+      openRootTab(ROOT_TABS[idx]);
+    }
+  });
+
+  elListWrap.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== elListWrap && !t.getAttribute('data-row')) t = t.parentNode;
+    if (t && t.getAttribute && t.getAttribute('data-row') !== null) {
+      var idx = parseInt(t.getAttribute('data-row'), 10);
+      navZone = 'list';
+      listFocusIdx = idx;
+      updateBrowserFocusOnly();
+      activateBrowserRow(idx);
+    }
+  });
+
+  elPmList.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== elPmList && !t.getAttribute('data-pm')) t = t.parentNode;
+    if (t && t.getAttribute && t.getAttribute('data-pm') !== null) {
+      var idx = parseInt(t.getAttribute('data-pm'), 10);
+      menuFocusIdx = idx;
+      activatePlayerMenuItem(idx);
+    }
+  });
+
+  document.getElementById('setActions').addEventListener('click', function (e) {
+    var id = e.target && e.target.id;
+    for (var i = 0; i < setItems.length; i++) {
+      if (setItems[i].el.id === id) {
+        setFocusIdx = i;
+        renderSettingsFocus();
+        activateSettingsItem();
+        break;
+      }
+    }
+  });
+
+  /* =========================================================
+   * BOOT
+   * ========================================================= */
+  renderNavTabs();
+  loadCurrentFolder(0, false);
+})();
+</script>
+</body>
+</html>
