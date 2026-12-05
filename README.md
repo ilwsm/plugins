@@ -14,5 +14,6 @@
 - `no_panel_on_pause.js`
 - `rating.js`
 - `rezkacomment.js`
+- `sisi.js` — копія плагіну «Клубничка» (si.skaz.tv) з вимкненим віддаленим `eval` та обмеженням запитів до локальної мережі
 - `spawn_search.html`
 - `tmdb_reviews.js`
