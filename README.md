@@ -12,6 +12,7 @@
 - `kp_reviews.js`
 - `kp_reviews2.js`
 - `no_panel_on_pause.js`
+- `nws-client-es5.js` — WebSocket-клієнт для `sisi.js` (збережена копія, без змін)
 - `rating.js`
 - `rezkacomment.js`
 - `sisi.js` — копія плагіну «Клубничка» (si.skaz.tv) з вимкненим віддаленим `eval` та обмеженням запитів до локальної мережі

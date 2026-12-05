@@ -5,7 +5,8 @@
  *  - fetches requested by the server are limited to public http(s) hosts (no LAN / localhost)
  *  - server-supplied text is stripped or escaped before it reaches HTML
  *  - the account e-mail is no longer sent to the server
- * Still trusted: the server si.skaz.tv itself and the script nws-client-es5.js loaded from it.
+ * Still trusted: the data returned by the server si.skaz.tv. The websocket client script is a
+ * pinned copy hosted next to this plugin (nws-client-es5.js), not loaded from the server.
  */
 (function() {
   'use strict';
@@ -285,8 +286,8 @@ window.rch_nws[hostkey].Registry = function RchRegistry(client, startConnection)
 
   function rchRun(json, call) {
     if (typeof NativeWsClient == 'undefined') {
-      // Remaining trust point: this script is loaded from the server over plain http
-      Lampa.Utils.putScript(["http://si.skaz.tv/js/nws-client-es5.js?v03022026"], function() {}, false, function() {
+      // Pinned copy of the websocket client, hosted next to this plugin (not loaded from the server)
+      Lampa.Utils.putScript(["https://ilwsm.github.io/plugins/nws-client-es5.js?v03022026"], function() {}, false, function() {
         rchInvoke(json, call);
       }, true);
     } else {
