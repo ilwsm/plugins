@@ -2,39 +2,40 @@
     'use strict';
 
     // Clean player screen for Lampa:
-    //  - no bottom panel when pausing / resuming
-    //  - no bottom panel while seeking; a small pill in the top-right corner shows
-    //    the target time, the total time, the shift and a thin progress bar instead
+    //  - the bottom panel appears ONLY when the user presses Up or Down; it does not pop up
+    //    on open, pause, resume, seek or when the stream is ready again after a jump
+    //  - while seeking, a small pill in the top-right corner shows the target time,
+    //    the total time, the shift and a thin progress bar
     //  - no big pause icon in the middle of the screen; while paused a small
     //    "Pause" pill is shown in the top-right corner instead
-    // If the user opens the panel on purpose, the plugin leaves it alone.
+    // Once the panel is open on purpose, the plugin does not touch it.
 
     // Do not load the plugin twice
     if (window.plugin_no_panel_on_pause) return;
     window.plugin_no_panel_on_pause = true;
 
-    // How long after a pause/play command the resulting 'play'/'pause' event
-    // is still treated as caused by that command (ms)
+    // How long after a pause command the resulting 'pause' event is still
+    // treated as a pause requested by the user (ms)
     var COMMAND_WINDOW_MS = 1500;
     // How long the seek pill stays visible after the last seek key press (ms)
     var SEEK_PILL_MS = 1800;
-    // Longest wait for the 'play' event that Lampa fires when a seek ends (ms);
-    // it can be late when the stream has to buffer after the jump
-    var SEEK_PLAY_WAIT_MS = 15000;
 
     var state = {
-        suppress_until: 0,     // panel must stay hidden for a 'play'/'pause' event before this time
         user_pause_until: 0,   // a 'pause' event before this time was requested by the user
         paused: false,         // paused by the user
-        panel_visible: false,
-        seek_active: false,    // a seek streak is running (panel was hidden when it started)
+        panel_visible: false,  // the panel is open because the user asked for it
+        user_open: false,      // same, remembered until the panel closes
+        seek_active: false,    // a seek streak is running
         seek_visible: false,   // the seek pill is shown
         seek_base: 0,          // playback position (s) when the streak started
-        seek_play_until: 0,    // the 'play' event that ends a seek is expected before this time
         last_current: 0,       // last known position (s)
         last_duration: 0       // last known duration (s)
     };
 
+    // > 0 while code started by an Up/Down key (or a pointer) runs: opening the panel is allowed then
+    var allow_depth = 0;
+
+    var Panel = null;
     var seek_timer = null;
     var seek_pill, pause_pill;
 
@@ -75,6 +76,34 @@
         } catch (e) {}
 
         return state.last_current;
+    }
+
+    // IPTV has its own use of the panel (channel switching), so it is left alone
+    function isIptv() {
+        try {
+            var data = Lampa.Player.playdata();
+
+            return Boolean(data && data.iptv);
+        } catch (e) {}
+
+        return false;
+    }
+
+    function panelAllowed() {
+        return allow_depth > 0 || state.user_open || isIptv();
+    }
+
+    // Lampa shows the panel from inside its own code (open, canplay, play, rewind ...).
+    // Such a show is undone right after the current code finishes and before the screen is
+    // redrawn, so nothing is painted. It cannot be undone inside the 'visible' event itself,
+    // because Lampa sets the panel class again right after the event handlers return.
+    function hideSoon() {
+        function run() {
+            if (Panel.visibleStatus() && !panelAllowed()) Panel.hide();
+        }
+
+        if (typeof Promise !== 'undefined') Promise.resolve().then(run);
+        else setTimeout(run, 0);
     }
 
     function buildUi() {
@@ -154,31 +183,84 @@
     function reset() {
         endSeek();
 
-        state.suppress_until = 0;
         state.user_pause_until = 0;
-        state.seek_play_until = 0;
         state.paused = false;
+        state.panel_visible = false;
+        state.user_open = false;
         state.last_current = 0;
         state.last_duration = 0;
 
         render();
     }
 
+    // Replaces object[name] with a version that runs the original with opening allowed
+    function allowOpening(object, name) {
+        var original = object[name];
+
+        object[name] = function () {
+            allow_depth++;
+
+            try {
+                return original.apply(this, arguments);
+            } finally {
+                allow_depth--;
+            }
+        };
+    }
+
     function init() {
         var Video = Lampa.PlayerVideo;
-        var Panel = Lampa.PlayerPanel;
+
+        Panel = Lampa.PlayerPanel;
 
         buildUi();
 
+        // Up and Down keys reach the player through Controller.move(); everything they
+        // start (Panel.toggle, Panel.reveal, the skip button ...) may open the panel
+        var Controller = Lampa.Controller;
+        var original_move = Controller.move;
+
+        Controller.move = function (direction) {
+            var opening = direction === 'up' || direction === 'down';
+
+            if (opening) allow_depth++;
+
+            try {
+                return original_move.apply(this, arguments);
+            } finally {
+                if (opening) allow_depth--;
+            }
+        };
+
+        // Direct callers: IPTV keys and mouse / touch input
+        allowOpening(Panel, 'toggle');
+        allowOpening(Panel, 'reveal');
+        allowOpening(Panel, 'mousemove');
+
+        // Every change of panel visibility is reported through this event
+        Panel.listener.follow('visible', function (e) {
+            if (e.status) {
+                if (panelAllowed()) {
+                    state.user_open = true;
+                    state.panel_visible = true;
+                } else {
+                    state.panel_visible = false;
+                    hideSoon();
+                }
+            } else {
+                state.user_open = false;
+                state.panel_visible = false;
+            }
+
+            render();
+        });
+
         state.panel_visible = Panel.visibleStatus();
+        state.user_open = state.panel_visible;
 
-        // Remember a pause/play command. The panel is only suppressed when it is hidden,
-        // so a panel the user opened (and its own play button) is left alone.
-        function markCommand(will_pause) {
-            var now = Date.now();
-
-            if (!Panel.visibleStatus()) state.suppress_until = now + COMMAND_WINDOW_MS;
-            if (will_pause) state.user_pause_until = now + COMMAND_WINDOW_MS;
+        // Remember a pause command, so the 'pause' event it causes counts as a user pause
+        function markPause() {
+            state.user_pause_until = Date.now() + COMMAND_WINDOW_MS;
         }
 
         // Toggle (OK / play-pause key): always a user command
@@ -188,27 +270,25 @@
             try {
                 var video = Video.video();
 
-                markCommand(Boolean(video && !video.paused));
+                if (video && !video.paused) markPause();
             } catch (e) {}
 
             return original_playpause.apply(this, arguments);
         };
 
-        // Dedicated play / pause keys: only when the player controller is active,
-        // so internal calls (e.g. end of buffering) are not affected
-        ['play', 'pause'].forEach(function (name) {
-            var original = Video[name];
+        // Dedicated pause key: only when the player controller is active,
+        // so internal pauses (e.g. while buffering) are not shown as a user pause
+        var original_pause = Video.pause;
 
-            Video[name] = function () {
-                try {
-                    var active = Lampa.Controller.enabled();
+        Video.pause = function () {
+            try {
+                var active = Lampa.Controller.enabled();
 
-                    if (active && active.name === 'player') markCommand(name === 'pause');
-                } catch (e) {}
+                if (active && active.name === 'player') markPause();
+            } catch (e) {}
 
-                return original.apply(this, arguments);
-            };
-        });
+            return original_pause.apply(this, arguments);
+        };
 
         // Seeking with the arrow keys
         var original_rewind = Video.rewind;
@@ -216,15 +296,13 @@
         Video.rewind = function () {
             try {
                 if (Panel.visibleStatus()) {
-                    // The user opened the panel on purpose: do not interfere
+                    // The user opened the panel on purpose: Lampa's own display is used
                     endSeek();
                 } else {
                     if (!state.seek_active) {
                         state.seek_active = true;
                         state.seek_base = currentPosition();
                     }
-
-                    state.seek_play_until = Date.now() + SEEK_PLAY_WAIT_MS;
 
                     clearTimeout(seek_timer);
                     seek_timer = setTimeout(endSeek, SEEK_PILL_MS);
@@ -234,57 +312,30 @@
             return original_rewind.apply(this, arguments);
         };
 
-        // Lampa's own handlers are registered earlier, so they show the panel first;
-        // the handlers below hide it again in the same tick and nothing is painted.
         Video.listener.follow('timeupdate', function (e) {
             state.last_current = e.current || 0;
             state.last_duration = e.duration || 0;
         });
 
+        // Lampa sends this right after a 'timeupdate' that carries the target position
         Video.listener.follow('rewind', function () {
-            if (!state.seek_active) return;
-
-            Panel.hide();
-            showSeekPill();
+            if (state.seek_active) showSeekPill();
         });
 
         Video.listener.follow('play', function () {
-            var now = Date.now();
-
             state.paused = false;
-
-            if (now < state.suppress_until || now < state.seek_play_until) {
-                state.suppress_until = 0;
-                state.seek_play_until = 0;
-
-                Panel.hide();
-            }
 
             render();
         });
 
         Video.listener.follow('pause', function () {
-            var now = Date.now();
-
             // Lampa pauses the video itself at every seek step: that is not a user pause
             if (state.seek_active) return;
 
-            if (now < state.suppress_until) {
-                state.suppress_until = 0;
-
-                Panel.hide();
-            }
-
-            if (now < state.user_pause_until) {
+            if (Date.now() < state.user_pause_until) {
                 state.user_pause_until = 0;
                 state.paused = true;
             }
-
-            render();
-        });
-
-        Panel.listener.follow('visible', function (e) {
-            state.panel_visible = Boolean(e.status);
 
             render();
         });
