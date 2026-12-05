@@ -8,6 +8,8 @@
     //    the total time, the shift and a thin progress bar
     //  - no big pause icon in the middle of the screen; while paused a small
     //    "Pause" pill is shown in the top-right corner instead
+    //  - Settings -> Player -> "Алгоритм перемотки": how the seek step grows while a seek key
+    //    is held (smooth growth like Lampa, or three steps like the DLNA player page)
     // Once the panel is open on purpose, the plugin does not touch it.
 
     // Do not load the plugin twice
@@ -19,6 +21,11 @@
     var COMMAND_WINDOW_MS = 1500;
     // How long the seek pill stays visible after the last seek key press (ms)
     var SEEK_PILL_MS = 1800;
+    // "Steps" algorithm, same numbers as the DLNA player page:
+    // presses closer than this belong to one streak (ms)
+    var STEPS_STREAK_GAP_MS = 900;
+    // the jump itself is made this long after the last press (ms)
+    var STEPS_COMMIT_MS = 240;
 
     var state = {
         user_pause_until: 0,   // a 'pause' event before this time was requested by the user
@@ -30,6 +37,15 @@
         seek_base: 0,          // playback position (s) when the streak started
         last_current: 0,       // last known position (s)
         last_duration: 0       // last known duration (s)
+    };
+
+    // State of the "steps" seek algorithm
+    var steps = {
+        streak: 0,             // number of presses in the current streak
+        last_press: 0,         // time of the last press
+        pending: null,         // target position (s) that has not been jumped to yet
+        total: 0,              // shift (s) accumulated in the streak
+        commit_timer: null
     };
 
     // > 0 while code started by an Up/Down key (or a pointer) runs: opening the panel is allowed then
@@ -106,6 +122,46 @@
         else setTimeout(run, 0);
     }
 
+    // Selected seek algorithm: 'original' (Lampa) or 'steps' (DLNA player page)
+    function rewindMode() {
+        try {
+            return Lampa.Storage.field('npp_rewind_mode') === 'steps' ? 'steps' : 'original';
+        } catch (e) {}
+
+        return 'original';
+    }
+
+    // Base seek step (s) from the Lampa setting "Перемотка"; Lampa never uses less than 5 s
+    function baseStep() {
+        var value = parseInt(Lampa.Storage.field('player_rewind'), 10);
+
+        return Math.max(5, value || 20);
+    }
+
+    function addSettings() {
+        if (!Lampa.SettingsApi) return;
+
+        Lampa.SettingsApi.addParam({
+            component: 'player',
+            param: {
+                name: 'npp_rewind_mode',
+                type: 'select',
+                values: {
+                    original: 'Плавный разгон (Lampa)',
+                    steps: 'Три ступени'
+                },
+                default: 'original'
+            },
+            field: {
+                name: 'Алгоритм перемотки',
+                description: 'Как растёт шаг, пока держишь кнопку перемотки. ' +
+                    'Плавный разгон: +3% за каждое нажатие, без предела. ' +
+                    'Три ступени: базовый шаг из пункта «Перемотка», затем ×2 (не меньше 30 с), ' +
+                    'затем ×4 (не меньше 60 с), дальше не растёт.'
+            }
+        });
+    }
+
     function buildUi() {
         $('body').append(
             '<style>' +
@@ -157,14 +213,16 @@
         pause_pill.toggleClass('npp-visible', !state.seek_visible && state.paused && !state.panel_visible);
     }
 
-    function showSeekPill() {
-        var duration = state.last_duration > 0 ? state.last_duration : 0;
-        var current = Math.max(0, duration > 0 ? Math.min(duration, state.last_current) : state.last_current);
+    // Shows the seek pill: target time, total time, shift and progress
+    function showSeekPill(current, duration, delta) {
+        duration = duration > 0 ? duration : 0;
+        current = Math.max(0, duration > 0 ? Math.min(duration, current) : current);
+
         var percent = duration > 0 ? Math.max(0, Math.min(100, current / duration * 100)) : 0;
 
         seek_pill.find('.npp-seek__cur').text(fmtTime(current));
         seek_pill.find('.npp-seek__tot').text(duration > 0 ? '/ ' + fmtTime(duration) : '');
-        seek_pill.find('.npp-seek__delta').text(fmtDelta(current - state.seek_base));
+        seek_pill.find('.npp-seek__delta').text(fmtDelta(delta));
         seek_pill.find('.npp-seek__fill').css('width', percent.toFixed(2) + '%');
 
         state.seek_visible = true;
@@ -180,8 +238,76 @@
         render();
     }
 
+    // Keeps the pill and the "seek in progress" flag alive for SEEK_PILL_MS after a press
+    function keepSeekAlive() {
+        state.seek_active = true;
+
+        clearTimeout(seek_timer);
+        seek_timer = setTimeout(endSeek, SEEK_PILL_MS);
+    }
+
+    // "Steps" algorithm: the step is the base step, then x2 (at least 30 s) from the 4th press
+    // of a streak, then x4 (at least 60 s) from the 8th. Playback goes on while the key is held;
+    // the jump is made shortly after the last press.
+    // Returns false when the press cannot be handled here and Lampa has to do it.
+    function stepsSeek(forward) {
+        var video = Lampa.PlayerVideo.video();
+        var duration = video ? video.duration : 0;
+
+        if (!duration || !isFinite(duration)) return false;
+
+        var now = Date.now();
+
+        if (now - steps.last_press < STEPS_STREAK_GAP_MS) {
+            steps.streak++;
+        } else {
+            steps.streak = 1;
+            steps.total = 0;
+        }
+
+        steps.last_press = now;
+
+        var base = baseStep();
+        var step = base;
+
+        if (steps.streak >= 8) step = Math.max(60, base * 4);
+        else if (steps.streak >= 4) step = Math.max(30, base * 2);
+
+        var from = steps.pending !== null ? steps.pending : currentPosition();
+        var target = from + (forward ? step : -step);
+
+        if (target < 0) target = 0;
+        if (target > duration - 1) target = Math.max(0, duration - 1);
+
+        steps.total += target - from;
+        steps.pending = target;
+
+        keepSeekAlive();
+        showSeekPill(target, duration, steps.total);
+
+        clearTimeout(steps.commit_timer);
+        steps.commit_timer = setTimeout(commitSteps, STEPS_COMMIT_MS);
+
+        return true;
+    }
+
+    function commitSteps() {
+        var target = steps.pending;
+
+        steps.pending = null;
+
+        if (target !== null) Lampa.PlayerVideo.to(target);
+    }
+
     function reset() {
         endSeek();
+
+        clearTimeout(steps.commit_timer);
+
+        steps.pending = null;
+        steps.streak = 0;
+        steps.total = 0;
+        steps.last_press = 0;
 
         state.user_pause_until = 0;
         state.paused = false;
@@ -214,6 +340,7 @@
         Panel = Lampa.PlayerPanel;
 
         buildUi();
+        addSettings();
 
         // Up and Down keys reach the player through Controller.move(); everything they
         // start (Panel.toggle, Panel.reveal, the skip button ...) may open the panel
@@ -293,19 +420,17 @@
         // Seeking with the arrow keys
         var original_rewind = Video.rewind;
 
-        Video.rewind = function () {
+        Video.rewind = function (forward) {
             try {
                 if (Panel.visibleStatus()) {
-                    // The user opened the panel on purpose: Lampa's own display is used
+                    // The user opened the panel on purpose: Lampa's own display and algorithm are used
                     endSeek();
+                } else if (rewindMode() === 'steps') {
+                    if (stepsSeek(forward)) return;
                 } else {
-                    if (!state.seek_active) {
-                        state.seek_active = true;
-                        state.seek_base = currentPosition();
-                    }
+                    if (!state.seek_active) state.seek_base = currentPosition();
 
-                    clearTimeout(seek_timer);
-                    seek_timer = setTimeout(endSeek, SEEK_PILL_MS);
+                    keepSeekAlive();
                 }
             } catch (e) {}
 
@@ -319,7 +444,9 @@
 
         // Lampa sends this right after a 'timeupdate' that carries the target position
         Video.listener.follow('rewind', function () {
-            if (state.seek_active) showSeekPill();
+            if (state.seek_active && rewindMode() === 'original') {
+                showSeekPill(state.last_current, state.last_duration, state.last_current - state.seek_base);
+            }
         });
 
         Video.listener.follow('play', function () {
@@ -329,13 +456,11 @@
         });
 
         Video.listener.follow('pause', function () {
-            // Lampa pauses the video itself at every seek step: that is not a user pause
-            if (state.seek_active) return;
-
             if (Date.now() < state.user_pause_until) {
                 state.user_pause_until = 0;
                 state.paused = true;
             }
+            // Lampa pauses the video itself at every seek step: that is not a user pause
 
             render();
         });
